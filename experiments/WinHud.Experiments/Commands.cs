@@ -21,6 +21,10 @@ public static class Commands
     {
         ["render"] = RenderProbe.RenderCommand.Run,
         ["sensors"] = SensorProbe.SensorsCommand.Run,
+        ["calendar-set"] = CalendarProbe.CalendarCommand.Set,
+        ["calendar-check"] = CalendarProbe.CalendarCommand.Check,
+        ["calendar-watch"] = CalendarProbe.CalendarCommand.Watch,
+        ["calendar-clear"] = CalendarProbe.CalendarCommand.Clear,
     };
 
     public static int Run(string[] args, TextWriter output)
