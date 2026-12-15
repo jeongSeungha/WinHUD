@@ -20,6 +20,7 @@ public static class Commands
     private static readonly Dictionary<string, Func<string[], int>> Table = new(StringComparer.OrdinalIgnoreCase)
     {
         ["render"] = RenderProbe.RenderCommand.Run,
+        ["sensors"] = SensorProbe.SensorsCommand.Run,
     };
 
     public static int Run(string[] args, TextWriter output)
