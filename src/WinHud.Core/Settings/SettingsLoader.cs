@@ -1,0 +1,253 @@
+using System.Text.Json;
+
+namespace WinHud.Core.Settings;
+
+/// <summary>설정 파일을 읽고 검증한다. 어떤 입력에도 예외를 던지지 않고 쓸 수 있는 설정을 돌려준다.</summary>
+public static class SettingsLoader
+{
+    private static readonly JsonDocumentOptions Options = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    private static readonly Dictionary<string, OverlayEdge> EdgeNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["right"] = OverlayEdge.Right,
+        ["left"] = OverlayEdge.Left,
+    };
+
+    private static readonly Dictionary<string, SensorDriver> DriverNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["pawnio"] = SensorDriver.PawnIo,
+        ["hawk"] = SensorDriver.Hawk,
+    };
+
+    public static SettingsLoadResult LoadFile(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return new SettingsLoadResult(HudSettings.Default, false, Array.Empty<string>());
+        }
+
+        string json;
+        try
+        {
+            json = File.ReadAllText(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Unreadable();
+        }
+
+        return Parse(json);
+    }
+
+    public static SettingsLoadResult Parse(string json)
+    {
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(json, Options);
+        }
+        catch (JsonException)
+        {
+            return Unreadable();
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return Unreadable();
+            }
+
+            var invalid = new List<string>();
+            var defaults = HudSettings.Default;
+
+            var overlay = Section(root, "overlay", invalid);
+            var fullscreen = Section(root, "fullscreen", invalid);
+            var thresholds = Section(root, "thresholds", invalid);
+            var weather = Section(root, "weather", invalid);
+            var ping = Section(root, "ping", invalid);
+            var sensor = Section(root, "sensor", invalid);
+
+            var settings = new HudSettings(
+                new OverlaySettings(
+                    ReadChoice(overlay, "edge", "overlay.edge", EdgeNames, defaults.Overlay.Edge, invalid),
+                    ReadInt(overlay, "offsetY", "overlay.offsetY", 0, 10000, defaults.Overlay.OffsetY, invalid),
+                    ReadDouble(overlay, "opacity", "overlay.opacity", 0, 1, defaults.Overlay.Opacity, invalid),
+                    ReadBool(overlay, "hideOnFullscreenApp", "overlay.hideOnFullscreenApp", defaults.Overlay.HideOnFullscreenApp, invalid)),
+                new FullscreenSettings(
+                    ReadDouble(fullscreen, "opacity", "fullscreen.opacity", 0, 1, defaults.Fullscreen.Opacity, invalid)),
+                ReadText(root, "hotkey", "hotkey", 64, defaults.Hotkey, invalid),
+                ReadThresholds(thresholds, defaults.Thresholds, invalid),
+                ReadWeather(weather, invalid),
+                ReadText(ping, "host", "ping.host", 253, defaults.PingHost, invalid),
+                ReadChoice(sensor, "driver", "sensor.driver", DriverNames, defaults.SensorDriver, invalid));
+
+            return new SettingsLoadResult(settings, false, invalid);
+        }
+    }
+
+    private static SettingsLoadResult Unreadable() =>
+        new(HudSettings.Default, true, Array.Empty<string>());
+
+    private static JsonElement? Section(JsonElement root, string name, List<string> invalid)
+    {
+        if (!root.TryGetProperty(name, out var element))
+        {
+            return null;
+        }
+
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            invalid.Add(name);
+            return null;
+        }
+
+        return element;
+    }
+
+    private static bool TryGet(JsonElement? section, string name, out JsonElement element)
+    {
+        element = default;
+        return section.HasValue && section.Value.TryGetProperty(name, out element);
+    }
+
+    private static bool TryNumber(JsonElement element, double min, double max, out double value)
+    {
+        value = 0;
+        return element.ValueKind == JsonValueKind.Number
+            && element.TryGetDouble(out value)
+            && value >= min
+            && value <= max;
+    }
+
+    private static double ReadDouble(JsonElement? section, string name, string path, double min, double max, double fallback, List<string> invalid)
+    {
+        if (!TryGet(section, name, out var element))
+        {
+            return fallback;
+        }
+
+        if (TryNumber(element, min, max, out var value))
+        {
+            return value;
+        }
+
+        invalid.Add(path);
+        return fallback;
+    }
+
+    private static int ReadInt(JsonElement? section, string name, string path, int min, int max, int fallback, List<string> invalid)
+    {
+        if (!TryGet(section, name, out var element))
+        {
+            return fallback;
+        }
+
+        if (element.ValueKind == JsonValueKind.Number
+            && element.TryGetInt32(out var value)
+            && value >= min
+            && value <= max)
+        {
+            return value;
+        }
+
+        invalid.Add(path);
+        return fallback;
+    }
+
+    private static bool ReadBool(JsonElement? section, string name, string path, bool fallback, List<string> invalid)
+    {
+        if (!TryGet(section, name, out var element))
+        {
+            return fallback;
+        }
+
+        if (element.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            return element.GetBoolean();
+        }
+
+        invalid.Add(path);
+        return fallback;
+    }
+
+    private static string ReadText(JsonElement? section, string name, string path, int maxLength, string fallback, List<string> invalid)
+    {
+        if (!TryGet(section, name, out var element))
+        {
+            return fallback;
+        }
+
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            var text = element.GetString();
+            if (!string.IsNullOrWhiteSpace(text) && text.Length <= maxLength)
+            {
+                return text;
+            }
+        }
+
+        invalid.Add(path);
+        return fallback;
+    }
+
+    private static T ReadChoice<T>(JsonElement? section, string name, string path, Dictionary<string, T> choices, T fallback, List<string> invalid)
+        where T : struct
+    {
+        if (!TryGet(section, name, out var element))
+        {
+            return fallback;
+        }
+
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            var text = element.GetString();
+            if (text is not null && choices.TryGetValue(text, out var value))
+            {
+                return value;
+            }
+        }
+
+        invalid.Add(path);
+        return fallback;
+    }
+
+    private static ThresholdSettings ReadThresholds(JsonElement? section, ThresholdSettings fallback, List<string> invalid)
+    {
+        var warn = ReadDouble(section, "warn", "thresholds.warn", 0, 100, fallback.Warn, invalid);
+        var critical = ReadDouble(section, "critical", "thresholds.critical", 0, 100, fallback.Critical, invalid);
+        if (warn >= critical)
+        {
+            invalid.Add("thresholds");
+            return fallback;
+        }
+
+        return new ThresholdSettings(warn, critical);
+    }
+
+    private static WeatherLocation? ReadWeather(JsonElement? section, List<string> invalid)
+    {
+        var hasLatitude = TryGet(section, "latitude", out var latitudeElement);
+        var hasLongitude = TryGet(section, "longitude", out var longitudeElement);
+        if (!hasLatitude && !hasLongitude)
+        {
+            return null;
+        }
+
+        if (hasLatitude
+            && hasLongitude
+            && TryNumber(latitudeElement, -90, 90, out var latitude)
+            && TryNumber(longitudeElement, -180, 180, out var longitude))
+        {
+            return new WeatherLocation(latitude, longitude);
+        }
+
+        invalid.Add("weather");
+        return null;
+    }
+}
