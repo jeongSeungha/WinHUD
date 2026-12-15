@@ -149,8 +149,8 @@ SensorHost ──(파이프)──────┘
 
 ### 센서 드라이버
 
-- `LibreHardwareMonitorLib` 0.9.6을 쓴다. 이 버전은 Defender가 차단하던 WinRing0를 쓰지 않는다.
-- 드라이버는 PawnIO를 기본으로 하고 설정으로 HAWK로 바꿀 수 있게 한다. PawnIO는 PC에 한 번 설치해야 한다.
+- `LibreHardwareMonitorLib` 0.9.6을 쓴다. 이 버전은 Defender가 차단하던 WinRing0를 쓰지 않고 PawnIO 드라이버만 쓴다. PawnIO는 PC에 한 번 설치해야 한다.
+- HAWK 드라이버는 0.9.7 시험판부터 들어 있고 2026-12-15 기준 정식판은 없다. 9절의 실험에서 PawnIO로 읽히지 않을 때만 시험판으로 올려 다시 해 본다. `sensor.driver` 설정은 그 경우에 쓴다.
 
 ### 수집 항목
 
@@ -200,7 +200,7 @@ SensorHost ──(파이프)──────┘
 | `thresholds.critical` | `95` | 빨강으로 바뀌는 사용률(%) |
 | `weather.latitude`, `weather.longitude` | 없음 | 날씨를 볼 위치. 없으면 날씨 칸을 비운다 |
 | `ping.host` | `1.1.1.1` | 핑을 보낼 주소 |
-| `sensor.driver` | `pawnio` | 센서 드라이버(`pawnio`, `hawk`) |
+| `sensor.driver` | `pawnio` | 센서 드라이버(`pawnio`, `hawk`). `hawk`는 라이브러리를 0.9.7 시험판 이상으로 올렸을 때만 동작한다 |
 
 ### 일정 주소
 
@@ -277,7 +277,7 @@ GitHub Actions의 Windows 환경에서 전체 솔루션을 빌드하고 테스�
 | 실험 | 통과 기준 | 통과하지 못하면 |
 |---|---|---|
 | QHD 전체 화면 투명 창에서 등장 효과와 링 회전을 돌린다 | 60프레임 유지 | 전체 화면 모드의 바탕을 불투명으로 바꾼다 |
-| PawnIO를 설치하고 도우미 시제품으로 센서를 읽는다 | CPU 온도와 팬 속도가 읽힌다 | HAWK 드라이버로 다시 해 본다. 그래도 안 되면 1단계에서 온도·팬을 뺀다 |
+| PawnIO를 설치하고 도우미 시제품으로 센서를 읽는다 | CPU 온도와 팬 속도가 읽힌다 | 라이브러리를 0.9.7 시험판으로 올려 HAWK 드라이버로 다시 해 본다. 그래도 안 되면 1단계에서 온도·팬을 뺀다 |
 | Outlook에 일정을 넣고 게시 주소에 반영되는 시간을 잰다 | 30분 안에 반영된다 | Microsoft 로그인 연동(Graph API)으로 바꾸는 것을 다시 검토한다 |
 
 ## 10. 2단계(AI 비서)와의 접점
