@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 250" width="680" height="250" role="img" aria-labelledby="overlay-title overlay-desc" font-family="'Segoe UI','Malgun Gothic','Apple SD Gothic Neo',sans-serif">
+  <title id="overlay-title">WinHUD 평소 오버레이</title>
+  <desc id="overlay-desc">왼쪽은 화면 오른쪽 가장자리에 세로 띠로 떠 있는 오버레이의 위치, 오른쪽은 띠를 확대한 모습이다. 띠 안에는 위에서부터 시계와 날짜, CPU, GPU, 메모리 게이지, 네트워크 속도, 다음 일정이 놓인다.</desc>
+
+  <rect width="680" height="250" rx="8" fill="#0a111c"/>
+
+  <!-- 화면 전체 -->
+  <rect x="20.5" y="24.5" width="360" height="202" rx="3" fill="#0e1826" stroke="#3a4d63"/>
+  <rect x="38.5" y="40.5" width="286" height="158" rx="3" fill="none" stroke="#3a4d63" stroke-dasharray="4 4"/>
+  <text x="181" y="124" text-anchor="middle" font-size="13" fill="#6d8494">작업 중인 창</text>
+  <rect x="21" y="213" width="359" height="13" fill="#17263a"/>
+  <text x="30" y="223" font-size="10" fill="#6d8494">작업 표시줄</text>
+
+  <!-- 오버레이 띠 -->
+  <rect x="346.5" y="44.5" width="28" height="152" rx="3" fill="#2fb8d6" fill-opacity="0.18" stroke="#4fd8f0"/>
+
+  <!-- 확대 안내선 -->
+  <path d="M374.5 44.5 L450.5 24.5 M374.5 196.5 L450.5 226.5" fill="none" stroke="#4fd8f0" stroke-opacity="0.5" stroke-dasharray="3 3"/>
+
+  <!-- 띠 확대 -->
+  <rect x="450.5" y="24.5" width="210" height="202" rx="3" fill="#2fb8d6" fill-opacity="0.06" stroke="#4fd8f0"/>
+
+  <text x="466" y="54" font-size="20" fill="#e6f7fc" font-family="Consolas,'SF Mono',Menlo,monospace">12:34</text>
+  <text x="540" y="53" font-size="12" fill="#9fb6c3">12월 15일 (화)</text>
+  <path d="M466 66.5 H645" stroke="#4fd8f0" stroke-opacity="0.3"/>
+
+  <!-- CPU -->
+  <circle cx="478" cy="88" r="10" fill="none" stroke="#1f3a4d" stroke-width="3"/>
+  <circle cx="478" cy="88" r="10" fill="none" stroke="#4fd8f0" stroke-width="3" stroke-dasharray="14.45 62.83" transform="rotate(-90 478 88)"/>
+  <text x="498" y="92" font-size="12" fill="#9fb6c3">CPU</text>
+  <text x="552" y="92" font-size="12" fill="#e6f7fc" font-family="Consolas,'SF Mono',Menlo,monospace">23%</text>
+  <text x="600" y="92" font-size="12" fill="#9fb6c3" font-family="Consolas,'SF Mono',Menlo,monospace">48°</text>
+
+  <!-- GPU -->
+  <circle cx="478" cy="118" r="10" fill="none" stroke="#1f3a4d" stroke-width="3"/>
+  <circle cx="478" cy="118" r="10" fill="none" stroke="#4fd8f0" stroke-width="3" stroke-dasharray="7.54 62.83" transform="rotate(-90 478 118)"/>
+  <text x="498" y="122" font-size="12" fill="#9fb6c3">GPU</text>
+  <text x="552" y="122" font-size="12" fill="#e6f7fc" font-family="Consolas,'SF Mono',Menlo,monospace">12%</text>
+  <text x="600" y="122" font-size="12" fill="#9fb6c3" font-family="Consolas,'SF Mono',Menlo,monospace">41°</text>
+
+  <!-- 메모리 -->
+  <circle cx="478" cy="148" r="10" fill="none" stroke="#1f3a4d" stroke-width="3"/>
+  <circle cx="478" cy="148" r="10" fill="none" stroke="#4fd8f0" stroke-width="3" stroke-dasharray="38.33 62.83" transform="rotate(-90 478 148)"/>
+  <text x="498" y="152" font-size="12" fill="#9fb6c3">메모리</text>
+  <text x="552" y="152" font-size="12" fill="#e6f7fc" font-family="Consolas,'SF Mono',Menlo,monospace">61%</text>
+
+  <path d="M466 166.5 H645" stroke="#4fd8f0" stroke-opacity="0.3"/>
+
+  <!-- 네트워크 -->
+  <text x="466" y="186" font-size="12" fill="#e6f7fc" font-family="Consolas,'SF Mono',Menlo,monospace">↓ 2.1 MB/s</text>
+  <text x="562" y="186" font-size="12" fill="#e6f7fc" font-family="Consolas,'SF Mono',Menlo,monospace">↑ 0.3 MB/s</text>
+
+  <!-- 다음 일정 -->
+  <text x="466" y="212" font-size="12" fill="#9fb6c3">다음 일정</text>
+  <text x="530" y="212" font-size="12" fill="#e6f7fc">14:00 회의</text>
+</svg>
