@@ -1,0 +1,22 @@
+name: build
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore WinHud.slnx
+      - name: Build
+        run: dotnet build WinHud.slnx --configuration Release --no-restore
+      - name: Test
+        run: dotnet test WinHud.slnx --configuration Release --no-build
