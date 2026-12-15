@@ -1,0 +1,26 @@
+{
+  "overlay": {
+    "edge": "right",
+    "offsetY": 120,
+    "opacity": 0.6,
+    "hideOnFullscreenApp": true
+  },
+  "fullscreen": {
+    "opacity": 0.75
+  },
+  "hotkey": "Ctrl+Alt+H",
+  "thresholds": {
+    "warn": 80,
+    "critical": 95
+  },
+  "weather": {
+    "latitude": 37.5665,
+    "longitude": 126.978
+  },
+  "ping": {
+    "host": "1.1.1.1"
+  },
+  "sensor": {
+    "driver": "pawnio"
+  }
+}
