@@ -1,0 +1,25 @@
+experiment: render
+time: 2026-12-15T21:24:05+09:00
+os: Microsoft Windows NT 10.0.26300.0
+renderTier: 2
+screenPixels: 2560x1440
+refreshRateHz: 240
+backgroundOpacity: 0.75
+measureSeconds: 20
+transparent.dpiScale: 1.00
+transparent.frames: 2347
+transparent.averageFps: 117.3
+transparent.p99IntervalMs: 14.7
+transparent.maxIntervalMs: 21.6
+transparent.slowFramePercent: 0.00
+transparent.pass: yes
+opaque.dpiScale: 1.00
+opaque.frames: 4777
+opaque.averageFps: 238.8
+opaque.p99IntervalMs: 4.5
+opaque.maxIntervalMs: 36.4
+opaque.slowFramePercent: 0.02
+opaque.pass: yes
+verdict: PASS
+visual.transparent: smooth
+visual.opaque: smooth
