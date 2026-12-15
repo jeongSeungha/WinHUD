@@ -1,0 +1,34 @@
+experiment: sensors
+time: 2026-12-15T21:14:32+09:00
+elevated: yes
+pawnIo: 2.2.0.0
+library: LibreHardwareMonitorLib 0.9.6.0
+samples: 5
+sensor: [SuperIO] Nuvoton NCT6799D | Temperature #1 | temperature | 47.0
+sensor: [SuperIO] Nuvoton NCT6799D | Temperature #2 | temperature | 47.5
+sensor: [SuperIO] Nuvoton NCT6799D | Temperature #3 | temperature | 25.0
+sensor: [SuperIO] Nuvoton NCT6799D | Temperature #4 | temperature | 15.0
+sensor: [SuperIO] Nuvoton NCT6799D | Temperature #5 | temperature | 19.0
+sensor: [SuperIO] Nuvoton NCT6799D | Temperature #6 | temperature | 20.0
+sensor: [SuperIO] Nuvoton NCT6799D | Fan #1 | fan | 0.0
+sensor: [SuperIO] Nuvoton NCT6799D | Fan #2 | fan | 1279.6
+sensor: [SuperIO] Nuvoton NCT6799D | Fan #3 | fan | 0.0
+sensor: [SuperIO] Nuvoton NCT6799D | Fan #4 | fan | 0.0
+sensor: [SuperIO] Nuvoton NCT6799D | Fan #5 | fan | 0.0
+sensor: [SuperIO] Nuvoton NCT6799D | Fan #6 | fan | 0.0
+sensor: [SuperIO] Nuvoton NCT6799D | Fan #7 | fan | 874.9
+sensor: [Cpu] AMD Ryzen 7 7800X3D | Core (Tctl/Tdie) | temperature | 63.1
+sensor: [Cpu] AMD Ryzen 7 7800X3D | CCD1 (Tdie) | temperature | 49.6
+sensor: [GpuAmd] AMD Radeon(TM) Graphics | GPU VR SoC | temperature | 52.0
+sensor: [GpuNvidia] NVIDIA GeForce RTX 4070 Ti | GPU Core | temperature | 50.0
+sensor: [GpuNvidia] NVIDIA GeForce RTX 4070 Ti | GPU Fan 1 | fan | 1108.0
+sensor: [GpuNvidia] NVIDIA GeForce RTX 4070 Ti | GPU Fan 2 | fan | 1109.0
+sensor: [GpuNvidia] NVIDIA GeForce RTX 4070 Ti | GPU Hot Spot | temperature | 60.0
+sensor: [GpuNvidia] NVIDIA GeForce RTX 4070 Ti | GPU Memory Junction | temperature | 66.0
+pipeMessageSensors: 21
+pipeMessageChars: 2300
+pipeMessageParses: yes
+cpuTemperature: yes
+motherboardFan: yes
+gpuFan: yes
+verdict: PASS
