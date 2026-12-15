@@ -1,0 +1,10 @@
+experiment: calendar
+time: 2026-12-15T21:37:38+09:00
+marker: WinHUD-TEST-2135.
+intervalSeconds: 60
+limitMinutes: 30
+found: yes
+elapsedMinutes: 0.0
+polls: 1
+failedPolls: 0
+verdict: PASS
