@@ -52,7 +52,7 @@ internal static class CheckCommand
             report.Add("window.rect", Text(window.Window));
             report.Add(
                 "window.target",
-                window.TargetHeight is { } height ? $"{window.TargetLeft},{window.TargetTop},height {height}" : $"{window.TargetLeft},{window.TargetTop}");
+                $"{window.TargetLeft},{window.TargetTop},width {window.TargetWidth}" + (window.TargetHeight is { } height ? $",height {height}" : ""));
             report.Add("window.workArea", Text(window.WorkArea));
         }
 

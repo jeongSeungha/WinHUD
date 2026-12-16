@@ -5,7 +5,7 @@ namespace WinHud.App;
 
 /// <summary>
 /// 오버레이 창을 한 번 본 것. 좌표는 화면의 실제 픽셀이다.
-/// TargetHeight는 긴 형식에서 계산한 높이이고 짧은 형식에서는 null이다(높이가 내용에 맞춰진다).
+/// TargetWidth는 배율로 계산한 폭이다. TargetHeight는 긴 형식에서 계산한 높이이고 짧은 형식에서는 null이다(높이가 내용에 맞춰진다).
 /// Margin은 설정의 overlay.marginX(WPF 단위)다.
 /// </summary>
 internal sealed record WindowLook(
@@ -15,15 +15,17 @@ internal sealed record WindowLook(
     PixelRect WorkArea,
     int TargetLeft,
     int TargetTop,
+    int TargetWidth,
     int? TargetHeight,
     double Scale,
     OverlayLayout Layout,
     int Margin)
 {
-    /// <summary>계산한 자리(긴 형식은 높이까지)에 있는지.</summary>
+    /// <summary>계산한 자리와 폭(긴 형식은 높이까지)에 있는지.</summary>
     public bool IsAtTarget =>
         Window.Left == TargetLeft
         && Window.Top == TargetTop
+        && Window.Right - Window.Left == TargetWidth
         && (TargetHeight is not { } height || Window.Bottom - Window.Top == height);
 }
 

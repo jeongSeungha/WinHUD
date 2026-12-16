@@ -124,13 +124,17 @@ internal sealed class OverlayWindow : Window
             return;
         }
 
+        // 폭은 언제나 WPF 단위로 200이다. 긴 형식에서 창의 크기를 직접 바꾸면 WPF가 그 크기를 새 Width로 받아들이므로,
+        // 배율이 바뀌는 사이에 예전 픽셀 폭이 굳지 않게 다시 건다.
+        Width = OverlayPlacement.Width;
+
         var scale = User32.Scale(_handle);
-        var (left, top, height) = OverlayGeometry.Target(workArea, window, scale, _settings);
-        if (height is { } tall && window.Bottom - window.Top != tall)
+        var (left, top, width, height) = OverlayGeometry.Target(workArea, window, scale, _settings);
+        if (height is { } tall && (window.Bottom - window.Top != tall || window.Right - window.Left != width))
         {
             // WPF가 다음 배치에서 예전 높이로 되돌리지 않게 WPF의 높이도 같이 맞춘다.
             Height = tall / scale;
-            User32.MoveSizeTopmost(_handle, left, top, window.Right - window.Left, tall);
+            User32.MoveSizeTopmost(_handle, left, top, width, tall);
             return;
         }
 
@@ -151,7 +155,7 @@ internal sealed class OverlayWindow : Window
         }
 
         var scale = User32.Scale(_handle);
-        var (left, top, height) = OverlayGeometry.Target(workArea, window, scale, _settings);
+        var (left, top, width, height) = OverlayGeometry.Target(workArea, window, scale, _settings);
         return new WindowLook(
             User32.IsVisible(_handle),
             User32.ExStyle(_handle),
@@ -159,6 +163,7 @@ internal sealed class OverlayWindow : Window
             workArea,
             left,
             top,
+            width,
             height,
             scale,
             _settings.Layout,
