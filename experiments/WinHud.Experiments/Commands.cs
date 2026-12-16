@@ -26,6 +26,7 @@ public static class Commands
         ["calendar-watch"] = CalendarProbe.CalendarCommand.Watch,
         ["calendar-clear"] = CalendarProbe.CalendarCommand.Clear,
         ["collect"] = CollectProbe.CollectCommand.Run,
+        ["feed"] = FeedProbe.FeedCommand.Run,
     };
 
     public static int Run(string[] args, TextWriter output)

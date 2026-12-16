@@ -21,6 +21,7 @@
     "host": "1.1.1.1"
   },
   "sensor": {
-    "driver": "pawnio"
+    "labels": {},
+    "hidden": []
   }
 }

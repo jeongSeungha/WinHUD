@@ -1,3 +1,5 @@
+using WinHud.Core.Sensors;
+
 namespace WinHud.Core.Metrics;
 
 /// <summary>항목 이름. 수집기는 이 이름으로 값을 넣고 화면은 이 이름으로 값을 읽는다.</summary>
@@ -26,4 +28,7 @@ public static class MetricKeys
     public static readonly MetricKey<ActiveWindow> ActiveWindow = new("activeWindow");
 
     public static readonly MetricKey<MediaInfo> Media = new("media");
+
+    /// <summary>화면에 보여줄 온도와 팬. 센서 도우미에서 받는다.</summary>
+    public static readonly MetricKey<SensorPanel> Sensors = new("sensors");
 }

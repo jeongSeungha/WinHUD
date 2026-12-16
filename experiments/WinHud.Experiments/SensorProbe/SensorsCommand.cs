@@ -106,7 +106,7 @@ internal static class SensorsCommand
         {
             if (sensor.Value is { } value && float.IsFinite(value) && samples.Count < SensorMessage.MaxSensors)
             {
-                samples.Add(new SensorSample(Clip(sensor.Id), sensor.Kind, Clip(sensor.Hardware + " " + sensor.Name), value));
+                samples.Add(new SensorSample(Clip(sensor.Id), sensor.Kind, Source(sensor.HardwareType), Clip(sensor.Hardware), Clip(sensor.Name), value));
             }
         }
 
@@ -118,6 +118,14 @@ internal static class SensorsCommand
 
     private static string Clip(string text) =>
         text.Length <= SensorMessage.MaxTextLength ? text : text[..SensorMessage.MaxTextLength];
+
+    private static SensorSource Source(string hardwareType) => hardwareType switch
+    {
+        "Cpu" => SensorSource.Cpu,
+        "GpuNvidia" or "GpuAmd" or "GpuIntel" => SensorSource.Gpu,
+        "Motherboard" or "SuperIO" or "EmbeddedController" => SensorSource.Board,
+        _ => SensorSource.Other,
+    };
 
     private static bool IsElevated()
     {

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WinHud.Core.Sensors;
 
 namespace WinHud.Core.Settings;
 
@@ -15,12 +16,6 @@ public static class SettingsLoader
     {
         ["right"] = OverlayEdge.Right,
         ["left"] = OverlayEdge.Left,
-    };
-
-    private static readonly Dictionary<string, SensorDriver> DriverNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["pawnio"] = SensorDriver.PawnIo,
-        ["hawk"] = SensorDriver.Hawk,
     };
 
     public static SettingsLoadResult LoadFile(string path)
@@ -85,7 +80,7 @@ public static class SettingsLoader
                 ReadThresholds(thresholds, defaults.Thresholds, invalid),
                 ReadWeather(weather, invalid),
                 ReadText(ping, "host", "ping.host", 253, defaults.PingHost, invalid),
-                ReadChoice(sensor, "driver", "sensor.driver", DriverNames, defaults.SensorDriver, invalid));
+                new SensorSettings(ReadLabels(sensor, invalid), ReadHidden(sensor, invalid)));
 
             return new SettingsLoadResult(settings, false, invalid);
         }
@@ -250,4 +245,79 @@ public static class SettingsLoader
         invalid.Add("weather");
         return null;
     }
+
+    private static IReadOnlyDictionary<string, string> ReadLabels(JsonElement? section, List<string> invalid)
+    {
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!TryGet(section, "labels", out var element))
+        {
+            return labels;
+        }
+
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            invalid.Add("sensor.labels");
+            return labels;
+        }
+
+        var skipped = false;
+        foreach (var entry in element.EnumerateObject())
+        {
+            var name = entry.Value.ValueKind == JsonValueKind.String ? entry.Value.GetString()?.Trim() : null;
+            if (IsSensorId(entry.Name) && !string.IsNullOrEmpty(name) && name.Length <= SensorSettings.MaxLabelLength)
+            {
+                labels[entry.Name] = name;
+            }
+            else
+            {
+                skipped = true;
+            }
+        }
+
+        if (skipped)
+        {
+            invalid.Add("sensor.labels");
+        }
+
+        return labels;
+    }
+
+    private static IReadOnlyList<string> ReadHidden(JsonElement? section, List<string> invalid)
+    {
+        var hidden = new List<string>();
+        if (!TryGet(section, "hidden", out var element))
+        {
+            return hidden;
+        }
+
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            invalid.Add("sensor.hidden");
+            return hidden;
+        }
+
+        var skipped = false;
+        foreach (var item in element.EnumerateArray())
+        {
+            var id = item.ValueKind == JsonValueKind.String ? item.GetString() : null;
+            if (id is not null && IsSensorId(id))
+            {
+                hidden.Add(id);
+            }
+            else
+            {
+                skipped = true;
+            }
+        }
+
+        if (skipped)
+        {
+            invalid.Add("sensor.hidden");
+        }
+
+        return hidden;
+    }
+
+    // 센서 id는 도우미가 보내는 메시지의 id와 같은 한도를 따른다.
+    private static bool IsSensorId(string id) => id.Length is > 0 and <= SensorMessage.MaxTextLength;
 }

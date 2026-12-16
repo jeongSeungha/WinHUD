@@ -10,7 +10,17 @@ public enum SensorKind
     Fan,
 }
 
-public sealed record SensorSample(string Id, SensorKind Kind, string Name, double Value);
+/// <summary>센서가 달린 장치의 종류.</summary>
+public enum SensorSource
+{
+    Cpu,
+    Gpu,
+    Board,
+    Other,
+}
+
+/// <summary>센서 값 하나. Device는 센서가 달린 장치의 이름이고 Name은 센서의 이름이다.</summary>
+public sealed record SensorSample(string Id, SensorKind Kind, SensorSource Source, string Device, string Name, double Value);
 
 /// <summary>
 /// 센서 도우미가 HUD로 보내는 메시지. 파이프에는 한 줄에 JSON 하나로 싣는다.
@@ -23,10 +33,13 @@ public sealed record SensorMessage(DateTimeOffset Time, IReadOnlyList<SensorSamp
     public const int MaxTextLength = 128;
 
     /// <summary>한 줄의 길이 한도(문자 수). 위 두 한도를 꽉 채운 메시지도 이 길이를 넘지 않는다.</summary>
-    public const int MaxLineLength = 256 * 1024;
+    public const int MaxLineLength = 512 * 1024;
 
     private const string TemperatureName = "temperature";
     private const string FanName = "fan";
+
+    // SensorSource의 값 순서와 같다.
+    private static readonly string[] SourceNames = ["cpu", "gpu", "board", "other"];
 
     public string ToLine()
     {
@@ -42,6 +55,8 @@ public sealed record SensorMessage(DateTimeOffset Time, IReadOnlyList<SensorSamp
                 writer.WriteStartObject();
                 writer.WriteString("id", sensor.Id);
                 writer.WriteString("kind", sensor.Kind == SensorKind.Temperature ? TemperatureName : FanName);
+                writer.WriteString("source", SourceNames[(int)sensor.Source]);
+                writer.WriteString("device", sensor.Device);
                 writer.WriteString("name", sensor.Name);
                 writer.WriteNumber("value", sensor.Value);
                 writer.WriteEndObject();
@@ -123,8 +138,10 @@ public sealed record SensorMessage(DateTimeOffset Time, IReadOnlyList<SensorSamp
 
         var id = ReadText(item, "id");
         var kindName = ReadText(item, "kind");
+        var sourceName = ReadText(item, "source");
+        var device = ReadText(item, "device");
         var name = ReadText(item, "name");
-        if (id is null || kindName is null || name is null)
+        if (id is null || kindName is null || sourceName is null || device is null || name is null)
         {
             return null;
         }
@@ -137,14 +154,20 @@ public sealed record SensorMessage(DateTimeOffset Time, IReadOnlyList<SensorSamp
             return null;
         }
 
+        var source = Array.IndexOf(SourceNames, sourceName);
+        if (source < 0)
+        {
+            return null;
+        }
+
         if (kindName == TemperatureName)
         {
-            return new SensorSample(id, SensorKind.Temperature, name, value);
+            return new SensorSample(id, SensorKind.Temperature, (SensorSource)source, device, name, value);
         }
 
         if (kindName == FanName)
         {
-            return new SensorSample(id, SensorKind.Fan, name, value);
+            return new SensorSample(id, SensorKind.Fan, (SensorSource)source, device, name, value);
         }
 
         return null;
