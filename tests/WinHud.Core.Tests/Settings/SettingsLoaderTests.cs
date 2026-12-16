@@ -14,7 +14,7 @@ public class SettingsLoaderTests
             new ThresholdSettings(80, 95),
             null,
             "1.1.1.1",
-            SensorDriver.PawnIo);
+            SensorSettings.None);
 
         Assert.Equal(expected, HudSettings.Default);
     }
@@ -42,7 +42,7 @@ public class SettingsLoaderTests
               "thresholds": { "warn": 70, "critical": 90 },
               "weather": { "latitude": 35.1796, "longitude": 129.0756 },
               "ping": { "host": "8.8.8.8" },
-              "sensor": { "driver": "hawk" },
+              "sensor": { "labels": { "/lpc/nct6799d/0/fan/1": "CPU 팬" }, "hidden": [ "/gpu-nvidia/0/fan/2" ] },
             }
             """);
 
@@ -53,7 +53,9 @@ public class SettingsLoaderTests
             new ThresholdSettings(70, 90),
             new WeatherLocation(35.1796, 129.0756),
             "8.8.8.8",
-            SensorDriver.Hawk);
+            new SensorSettings(
+                new Dictionary<string, string> { ["/lpc/nct6799d/0/fan/1"] = "CPU 팬" },
+                new[] { "/gpu-nvidia/0/fan/2" }));
         Assert.Equal(expected, result.Settings);
         Assert.False(result.FileUnreadable);
         Assert.Empty(result.InvalidKeys);
@@ -90,7 +92,9 @@ public class SettingsLoaderTests
     [InlineData("""{ "weather": { "latitude": 91, "longitude": 127 } }""", "weather")]
     [InlineData("""{ "weather": { "latitude": "37.5", "longitude": 127 } }""", "weather")]
     [InlineData("""{ "ping": { "host": "" } }""", "ping.host")]
-    [InlineData("""{ "sensor": { "driver": "winring0" } }""", "sensor.driver")]
+    [InlineData("""{ "sensor": 5 }""", "sensor")]
+    [InlineData("""{ "sensor": { "labels": [] } }""", "sensor.labels")]
+    [InlineData("""{ "sensor": { "hidden": {} } }""", "sensor.hidden")]
     public void Invalid_value_falls_back_to_its_default_and_is_reported(string json, string expectedKey)
     {
         var result = SettingsLoader.Parse(json);
@@ -151,5 +155,49 @@ public class SettingsLoaderTests
         Assert.False(result.FileUnreadable);
         Assert.Empty(result.InvalidKeys);
         Assert.Equal(HudSettings.Default with { Weather = new WeatherLocation(37.5665, 126.978) }, result.Settings);
+    }
+
+    [Fact]
+    public void Sensor_settings_with_the_same_content_are_equal()
+    {
+        var first = new SensorSettings(new Dictionary<string, string> { ["a"] = "A" }, new[] { "b" });
+        var second = new SensorSettings(new Dictionary<string, string> { ["a"] = "A" }, new List<string> { "b" });
+        var other = new SensorSettings(new Dictionary<string, string> { ["a"] = "B" }, new[] { "b" });
+
+        Assert.Equal(first, second);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        Assert.NotEqual(first, other);
+    }
+
+    [Fact]
+    public void Invalid_sensor_labels_are_skipped_and_reported_once()
+    {
+        var tooLong = new string('가', SensorSettings.MaxLabelLength + 1);
+
+        var result = SettingsLoader.Parse(
+            $$"""{ "sensor": { "labels": { "a": "", "b": 7, "c": "{{tooLong}}", "d": "  흡기 팬  " } } }""");
+
+        var label = Assert.Single(result.Settings.Sensor.Labels);
+        Assert.Equal("d", label.Key);
+        Assert.Equal("흡기 팬", label.Value);
+        Assert.Equal("sensor.labels", Assert.Single(result.InvalidKeys));
+    }
+
+    [Fact]
+    public void Invalid_hidden_ids_are_skipped_and_reported_once()
+    {
+        var result = SettingsLoader.Parse("""{ "sensor": { "hidden": [ "a", 3, "", "b" ] } }""");
+
+        Assert.Equal(new[] { "a", "b" }, result.Settings.Sensor.Hidden);
+        Assert.Equal("sensor.hidden", Assert.Single(result.InvalidKeys));
+    }
+
+    [Fact]
+    public void The_removed_driver_setting_is_ignored()
+    {
+        var result = SettingsLoader.Parse("""{ "sensor": { "driver": "hawk" } }""");
+
+        Assert.Equal(HudSettings.Default, result.Settings);
+        Assert.Empty(result.InvalidKeys);
     }
 }
