@@ -38,3 +38,29 @@ jobs:
           dotnet run --project experiments/WinHud.Experiments --configuration Release --no-build -- collect --seconds 5 --out artifacts/smoke-collect.txt
           if ($LASTEXITCODE -gt 1) { exit $LASTEXITCODE }
           exit 0
+      - name: Publish the sensor helper
+        run: dotnet publish src/WinHud.SensorHost/WinHud.SensorHost.csproj --configuration Release --no-restore --output artifacts/SensorHost
+      - name: Smoke-run the sensor feed against the published helper
+        timeout-minutes: 3
+        run: |
+          $helper = (Resolve-Path artifacts/SensorHost/WinHud.SensorHost.exe).Path
+          dotnet run --project experiments/WinHud.Experiments --configuration Release --no-build -- feed --helper $helper --pipe-only --seconds 20 --out artifacts/smoke-feed.txt
+          $feed = $LASTEXITCODE
+          Get-ChildItem artifacts/SensorHost/logs -Filter *.log -ErrorAction SilentlyContinue | Get-Content
+          exit $feed
+      - name: Install the sensor helper, read from it, restart it and remove it
+        timeout-minutes: 5
+        run: |
+          $helper = (Resolve-Path artifacts/SensorHost/WinHud.SensorHost.exe).Path
+          $installed = Join-Path $env:ProgramFiles 'WinHUD\SensorHost'
+          $install = Start-Process -FilePath $helper -ArgumentList 'install' -Wait -PassThru
+          Write-Host "install exit code: $($install.ExitCode)"
+          dotnet run --project experiments/WinHud.Experiments --configuration Release --no-build -- feed --pipe-only --restart --seconds 40 --out artifacts/smoke-feed-installed.txt
+          $feed = $LASTEXITCODE
+          Get-ChildItem (Join-Path $installed 'logs') -Filter *.log -ErrorAction SilentlyContinue | Get-Content
+          $uninstall = Start-Process -FilePath $helper -ArgumentList 'uninstall' -Wait -PassThru
+          Write-Host "uninstall exit code: $($uninstall.ExitCode)"
+          $left = Test-Path $installed
+          Write-Host "install folder left behind: $left"
+          if ($install.ExitCode -ne 0 -or $feed -ne 0 -or $uninstall.ExitCode -ne 0 -or $left) { exit 1 }
+          exit 0
