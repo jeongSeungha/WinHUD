@@ -32,3 +32,9 @@ jobs:
           dotnet run --project experiments/WinHud.Experiments --configuration Release --no-build -- sensors --samples 1 --out artifacts/smoke-sensors.txt
           if ($LASTEXITCODE -gt 1) { exit $LASTEXITCODE }
           exit 0
+      - name: Smoke-run collectors
+        timeout-minutes: 3
+        run: |
+          dotnet run --project experiments/WinHud.Experiments --configuration Release --no-build -- collect --seconds 5 --out artifacts/smoke-collect.txt
+          if ($LASTEXITCODE -gt 1) { exit $LASTEXITCODE }
+          exit 0
