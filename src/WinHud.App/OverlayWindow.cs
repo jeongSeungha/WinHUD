@@ -1,0 +1,125 @@
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using WinHud.Core.Display;
+using WinHud.Core.Settings;
+
+namespace WinHud.App;
+
+/// <summary>
+/// 오버레이 창(05 문서 5절). 클릭이 통과하고, 포커스를 받지 않고, Alt+Tab과 작업 표시줄에 나오지 않고, 항상 위에 있다.
+/// 자리는 주 모니터의 작업 영역 끝이고 화면의 실제 픽셀로 맞춘다.
+/// </summary>
+internal sealed class OverlayWindow : Window
+{
+    /// <summary>창 핸들이 생긴 직후에 거는 확장 스타일: 클릭 통과, 포커스 안 받음, Alt+Tab 제외.</summary>
+    public const long RequiredStyles = User32.ExTransparent | User32.ExNoActivate | User32.ExToolWindow;
+
+    private readonly OverlayPanel _panel = new();
+    private OverlaySettings _settings;
+    private IntPtr _handle;
+
+    public OverlayWindow(OverlaySettings settings)
+    {
+        _settings = settings;
+
+        Title = "WinHUD";
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.NoResize;
+        AllowsTransparency = true;
+        Background = Brushes.Transparent;
+        ShowInTaskbar = false;
+        ShowActivated = false;
+        Topmost = true;
+        Focusable = false;
+        IsHitTestVisible = false;
+        UseLayoutRounding = true;
+        SnapsToDevicePixels = true;
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+
+        // 폭은 정해져 있고 높이는 내용에 맞춘다.
+        Width = OverlayPlacement.Width;
+        SizeToContent = SizeToContent.Height;
+        Content = _panel;
+        _panel.SetBackdropOpacity(settings.Opacity);
+
+        // 처음 뜰 자리. 창 핸들이 생긴 뒤에 Place가 픽셀로 다시 맞춘다.
+        var area = SystemParameters.WorkArea;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = settings.Edge == OverlayEdge.Left ? area.Left : area.Right - Width;
+        Top = area.Top + settings.OffsetY;
+
+        // 내용의 높이가 바뀌면 아래로 넘칠 수 있다. 배치가 끝난 뒤에 자리를 다시 잡는다.
+        SizeChanged += (_, _) => Dispatcher.InvokeAsync(Place);
+    }
+
+    /// <summary>창 핸들. 창이 한 번도 뜨지 않았으면 0이다.</summary>
+    public IntPtr Handle => _handle;
+
+    public OverlaySettings Settings => _settings;
+
+    public void Draw(OverlayView view) => _panel.Draw(view);
+
+    /// <summary>설정이 바뀌었다. 바탕과 자리를 다시 적용한다.</summary>
+    public void Apply(OverlaySettings settings)
+    {
+        _settings = settings;
+        _panel.SetBackdropOpacity(settings.Opacity);
+        Place();
+    }
+
+    /// <summary>보이거나 숨긴다. 다시 보일 때는 항상 위와 자리를 다시 건다.</summary>
+    public void SetShown(bool shown)
+    {
+        if (shown == IsVisible)
+        {
+            return;
+        }
+
+        if (!shown)
+        {
+            Hide();
+            return;
+        }
+
+        Show();
+        User32.RaiseTopmost(_handle);
+        Place();
+    }
+
+    /// <summary>항상 위가 풀려 있으면 다시 건다.</summary>
+    public void KeepOnTop()
+    {
+        if (_handle != IntPtr.Zero && (User32.ExStyle(_handle) & User32.ExTopmost) == 0)
+        {
+            User32.RaiseTopmost(_handle);
+        }
+    }
+
+    /// <summary>
+    /// 창을 제자리에 둔다. 해상도, 배율, 작업 영역, 내용의 높이, 설정 가운데 무엇이 바뀌었든 같은 계산이다.
+    /// 이미 제자리에 있으면 아무것도 하지 않는다.
+    /// </summary>
+    public void Place()
+    {
+        if (_handle == IntPtr.Zero
+            || User32.PrimaryWorkArea() is not { } workArea
+            || User32.WindowRect(_handle) is not { } window)
+        {
+            return;
+        }
+
+        var (left, top) = OverlayGeometry.Target(workArea, window, User32.Scale(_handle), _settings);
+        if (window.Left != left || window.Top != top)
+        {
+            User32.MoveTopmost(_handle, left, top);
+        }
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        _handle = new WindowInteropHelper(this).Handle;
+        User32.AddExStyle(_handle, RequiredStyles);
+    }
+}
