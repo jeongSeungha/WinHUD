@@ -57,7 +57,7 @@ Windows 없이 테스트되는 부분과 Windows에서만 도는 부분을 프�
 |---|---|---|---|
 | `WinHud.Core` | 데이터 모델, 주기 관리, 상태 저장소, 설정, 날씨·일정, 파이프 메시지, 로그. Windows API를 쓰지 않는다 | [01](01-core.md) | 구현됨 |
 | `WinHud.Sources.Windows` | 일반 권한 수집기 열 개, 도우미의 파이프에 연결하는 부분 | [03](03-windows-sources.md) | 구현됨 |
-| `WinHud.SensorHost` | 관리자 권한 도우미: 온도·팬을 읽어 파이프로 내보냄 | [04](04-sensor-host.md) | PC 확인 중 |
+| `WinHud.SensorHost` | 관리자 권한 도우미: 온도·팬을 읽어 파이프로 내보냄 | [04](04-sensor-host.md) | 구현됨 |
 | `WinHud.App` | 오버레이 창, 전체 화면 창, 단축키, 트레이 (WPF) | 계획 5에서 작성 | 아직 없음 |
 | `WinHud.Experiments` | PC에서 돌려 보는 실험과 확인 명령. 본 구현은 이 코드를 참조하지 않는다 | [02](02-experiments.md) | 구현됨 |
 
@@ -225,7 +225,7 @@ Windows 없이 테스트되는 부분과 Windows에서만 도는 부분을 프�
 | 1 | 기반과 Core | [01](01-core.md) | 끝남 (PR 1, 2026-12-15) |
 | 2 | PC 실험 세 가지 | [02](02-experiments.md) | 끝남 (PR 2, 2026-12-15) |
 | 3 | 일반 권한 Windows 수집기 | [03](03-windows-sources.md) | 끝남 (PR 3, 2026-12-16) |
-| 4 | 센서 도우미와 파이프 | [04](04-sensor-host.md) | 코드 끝남, PC 확인 중 |
+| 4 | 센서 도우미와 파이프 | [04](04-sensor-host.md) | 끝남 (2026-12-16) |
 | 5 | 화면과 앱 | 계획 4 뒤에 작성 | 시작 전 |
 
 ## 10. 2단계(AI 비서)와의 접점
