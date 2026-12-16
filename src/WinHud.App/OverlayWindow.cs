@@ -46,7 +46,7 @@ internal sealed class OverlayWindow : Window
         // 처음 뜰 자리. 창 핸들이 생긴 뒤에 Place가 픽셀로 다시 맞춘다.
         var area = SystemParameters.WorkArea;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Left = settings.Edge == OverlayEdge.Left ? area.Left : area.Right - Width;
+        Left = settings.Edge == OverlayEdge.Left ? area.Left + settings.MarginX : area.Right - settings.MarginX - Width;
         Top = area.Top + settings.OffsetY;
 
         // 내용의 높이가 바뀌면 아래로 넘칠 수 있다. 배치가 끝난 뒤에 자리를 다시 잡는다.

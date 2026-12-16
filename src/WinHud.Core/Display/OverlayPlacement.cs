@@ -20,12 +20,12 @@ public static class OverlayPlacement
     public const double Width = 200;
 
     /// <summary>
-    /// 가로는 작업 영역의 한쪽 끝에 붙이고, 세로는 위에서 offsetY만큼 내린다.
+    /// 가로는 작업 영역의 한쪽 끝에서 marginX만큼 안쪽에 두고, 세로는 위에서 offsetY만큼 내린다.
     /// 아래로 넘치면 넘치지 않을 만큼 올리되 작업 영역의 위쪽보다 올라가지는 않는다.
     /// </summary>
-    public static ScreenPoint Position(ScreenRect workArea, OverlayEdge edge, double offsetY, double width, double height)
+    public static ScreenPoint Position(ScreenRect workArea, OverlayEdge edge, double offsetY, double marginX, double width, double height)
     {
-        var left = edge == OverlayEdge.Left ? workArea.Left : workArea.Right - width;
+        var left = edge == OverlayEdge.Left ? workArea.Left + marginX : workArea.Right - marginX - width;
         var top = workArea.Top + offsetY;
         if (top + height > workArea.Bottom)
         {
@@ -39,4 +39,11 @@ public static class OverlayPlacement
 
         return new ScreenPoint(left, top);
     }
+
+    /// <summary>
+    /// 긴 형식의 높이(05 문서 14.2절). 작업 영역의 높이에서 위아래로 offsetY씩 뺀다.
+    /// 그보다 minimumHeight가 크면 minimumHeight다. 그때 넘치는 것은 Position이 올린다.
+    /// </summary>
+    public static double TallHeight(ScreenRect workArea, double offsetY, double minimumHeight) =>
+        Math.Max(minimumHeight, workArea.Height - 2 * offsetY);
 }

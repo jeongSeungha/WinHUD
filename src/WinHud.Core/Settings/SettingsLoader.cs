@@ -18,6 +18,12 @@ public static class SettingsLoader
         ["left"] = OverlayEdge.Left,
     };
 
+    private static readonly Dictionary<string, OverlayLayout> LayoutNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["compact"] = OverlayLayout.Compact,
+        ["tall"] = OverlayLayout.Tall,
+    };
+
     public static SettingsLoadResult LoadFile(string path)
     {
         if (!File.Exists(path))
@@ -73,7 +79,9 @@ public static class SettingsLoader
                     ReadChoice(overlay, "edge", "overlay.edge", EdgeNames, defaults.Overlay.Edge, invalid),
                     ReadInt(overlay, "offsetY", "overlay.offsetY", 0, 10000, defaults.Overlay.OffsetY, invalid),
                     ReadDouble(overlay, "opacity", "overlay.opacity", 0, 1, defaults.Overlay.Opacity, invalid),
-                    ReadBool(overlay, "hideOnFullscreenApp", "overlay.hideOnFullscreenApp", defaults.Overlay.HideOnFullscreenApp, invalid)),
+                    ReadBool(overlay, "hideOnFullscreenApp", "overlay.hideOnFullscreenApp", defaults.Overlay.HideOnFullscreenApp, invalid),
+                    ReadInt(overlay, "marginX", "overlay.marginX", 0, 400, defaults.Overlay.MarginX, invalid),
+                    ReadChoice(overlay, "layout", "overlay.layout", LayoutNames, defaults.Overlay.Layout, invalid)),
                 new FullscreenSettings(
                     ReadDouble(fullscreen, "opacity", "fullscreen.opacity", 0, 1, defaults.Fullscreen.Opacity, invalid)),
                 ReadText(root, "hotkey", "hotkey", 64, defaults.Hotkey, invalid),

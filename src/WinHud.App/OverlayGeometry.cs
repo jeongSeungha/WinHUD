@@ -8,7 +8,7 @@ internal static class OverlayGeometry
 {
     /// <summary>
     /// window는 창의 지금 사각형이고 크기만 쓴다. scale은 창의 배율(100%가 1)이다.
-    /// 설정의 offsetY는 WPF의 단위라서 배율을 곱해 픽셀로 바꾼다.
+    /// 설정의 offsetY와 marginX는 WPF의 단위라서 배율을 곱해 픽셀로 바꾼다.
     /// </summary>
     public static (int Left, int Top) Target(PixelRect workArea, PixelRect window, double scale, OverlaySettings settings)
     {
@@ -16,6 +16,7 @@ internal static class OverlayGeometry
             new ScreenRect(workArea.Left, workArea.Top, workArea.Right - workArea.Left, workArea.Bottom - workArea.Top),
             settings.Edge,
             settings.OffsetY * scale,
+            settings.MarginX * scale,
             window.Right - window.Left,
             window.Bottom - window.Top);
         return ((int)Math.Round(position.Left), (int)Math.Round(position.Top));
