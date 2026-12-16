@@ -1,8 +1,67 @@
+using WinHud.Core.Logging;
+
 namespace WinHud.App;
 
-/// <summary>WinHUD 앱. 명령과 화면은 뒤의 작업에서 붙인다.</summary>
+/// <summary>
+/// WinHUD 앱(05 문서 3절). 창이 없는 명령의 결과는 종료 코드와 로그로 알린다.
+/// install: 이 폴더의 파일을 설치 폴더로 복사하고 로그온 때 시작하도록 등록한다.
+/// uninstall: 등록과 설치 폴더, 로그를 지운다. 설정과 일정 주소는 남긴다.
+/// stop: 돌고 있는 HUD에 끝내라고 알리고 끝날 때까지 기다린다.
+/// </summary>
 internal static class Program
 {
+    private const string LogPrefix = "winhud";
+
     [STAThread]
-    private static int Main(string[] args) => (int)ExitCode.Usage;
+    private static int Main(string[] args)
+    {
+        var command = args.Length == 1 ? args[0] : "";
+        if (command is not ("install" or "uninstall" or "stop"))
+        {
+            return (int)ExitCode.Usage;
+        }
+
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var log = new FileLog(AppPaths.LogDirectory(localAppData), LogPrefix, TimeProvider.System);
+        try
+        {
+            var code = command switch
+            {
+                "install" => NewInstaller(localAppData, log).Install(),
+                "uninstall" => NewInstaller(localAppData, log).Uninstall(),
+                _ => Stop(log),
+            };
+            return (int)code;
+        }
+        catch (Exception error)
+        {
+            // 개요 7절: 처리하지 못한 예외는 로그를 남기고 끝낸다. 스스로 다시 시작하지 않는다.
+            log.Write($"{command}: stopped by {ErrorText.Crash(error)}");
+            return (int)ExitCode.Crashed;
+        }
+    }
+
+    private static Installer NewInstaller(string localAppData, FileLog log) =>
+        new(
+            AppContext.BaseDirectory,
+            AppPaths.InstallDirectory(localAppData),
+            AppPaths.LogDirectory(localAppData),
+            new Autostart(),
+            StopRunning,
+            log.Write,
+            Thread.Sleep);
+
+    private static ExitCode Stop(FileLog log)
+    {
+        if (StopRunning() != StopResult.TimedOut)
+        {
+            return ExitCode.Ok;
+        }
+
+        log.Write("stop: the running HUD did not stop");
+        return ExitCode.StillRunning;
+    }
+
+    private static StopResult StopRunning() =>
+        AppInstance.Stop(AppInstance.DefaultName, AppInstance.StopTimeout, Thread.Sleep);
 }

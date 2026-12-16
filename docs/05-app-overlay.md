@@ -49,7 +49,7 @@ flowchart LR
 | 명령 | 하는 일 |
 |---|---|
 | (없음) | HUD를 띄운다. 로그온 때 이렇게 시작한다 |
-| `install` | 돌고 있는 HUD를 멈춘다 → 이 실행 파일이 있는 폴더를 설치 폴더로 복사한다 → 자동 시작을 등록한다 → 바로 시작한다 |
+| `install` | 돌고 있는 HUD를 멈춘다 → 이 실행 파일이 있는 폴더를 설치 폴더로 복사한다 → 자동 시작을 등록한다. HUD를 띄우지는 않는다. 다음 로그온 때 뜨고, 바로 쓰려면 설치된 실행 파일을 띄운다 |
 | `uninstall` | HUD를 멈춘다 → 자동 시작을 지운다 → 설치 폴더와 로그를 지운다. 빌드 출력의 실행 파일로 돌린다(설치된 실행 파일은 자기 자신을 지울 수 없어서 거절한다) |
 | `stop` | 돌고 있는 HUD에 끝내라고 알리고 끝날 때까지 10초 기다린다. 돌고 있는 것이 없으면 바로 성공으로 끝난다 |
 | `check` | HUD를 정해진 시간 동안 실제로 돌리고, 결과 파일을 쓰고, 끝낸다 (9절) |
@@ -61,9 +61,9 @@ flowchart LR
 | 2 | 명령이 틀렸다 |
 | 4 | HUD가 이미 돌고 있다 |
 | 9 | 처리하지 못한 예외. 로그를 남기고 끝낸다. 스스로 다시 시작하지 않는다(개요 7절) |
-| 10, 11, 12 | 설치 실패: 복사, 자동 시작 등록, 시작 |
+| 10, 11 | 설치 실패: 복사, 자동 시작 등록. 제거에서 11은 등록을 지우지 못한 것이다 |
 | 13, 15 | 제거 실패: 설치 폴더 안에서 실행함, 폴더를 지우지 못함 |
-| 16 | 돌고 있는 HUD가 10초 안에 끝나지 않았다 |
+| 16 | 돌고 있는 HUD가 10초 안에 끝나지 않았다(`stop`, `install`, `uninstall`) |
 
 번호는 도우미([04](04-sensor-host.md) 5절)와 뜻이 같은 것끼리 맞췄다.
 
@@ -244,7 +244,7 @@ flowchart LR
 **자동 빌드에서 실제로 돌리는 것.**
 
 1. 게시한 앱을 `check --smoke`로 15초 돌린다.
-2. `install`로 설치하고, 설치 폴더와 자동 시작 등록을 확인하고, `stop`과 `uninstall`로 지운 뒤 남은 것이 없는지 본다.
+2. `install`로 설치하고, 설치 폴더와 자동 시작 등록을 확인하고, 설치된 것을 띄웠다가 `stop`으로 끝내고, `uninstall`로 지운 뒤 남은 것이 없는지 본다.
 
 **PC에서 확인하는 것.** 실제 값과 CPU 사용률(`check`), 그리고 눈으로 봐야 하는 것(11.3절). 눈으로 보는 것은 사용자가 한다.
 
@@ -301,18 +301,19 @@ dotnet publish src/WinHud.App/WinHud.App.csproj --configuration Release --output
 
 **11.2 설치와 `check`** (작업 12)
 
-1. 사용자에게 알린다: 앱이 `%LOCALAPPDATA%\Programs\WinHUD\`에 복사되고, 로그온 때마다 시작하도록 등록되고, 바로 시작되어 화면 오른쪽에 띠가 나타난다. 관리자 승인 창은 뜨지 않는다.
-2. 설치한다. 기대: 종료 코드 `0`, 띠가 보인다(사용자에게 묻는다).
+1. 사용자에게 알린다: 앱이 `%LOCALAPPDATA%\Programs\WinHUD\`에 복사되고 로그온 때마다 시작하도록 등록된다. 이어서 앱을 띄우면 화면 오른쪽에 띠가 나타난다. 관리자 승인 창은 뜨지 않는다.
+2. 설치하고 띄운다. 기대: 종료 코드 `0`, 띠가 보인다(사용자에게 묻는다).
 
 ```powershell
 $exe = (Resolve-Path artifacts/App/WinHud.App.exe).Path
+$app = Join-Path $env:LOCALAPPDATA 'Programs\WinHUD\WinHud.App.exe'
 (Start-Process -FilePath $exe -ArgumentList 'install' -Wait -PassThru).ExitCode
+Start-Process -FilePath $app
 ```
 
 3. 돌고 있는 HUD를 멈추고 `check`를 돌린다. 60초 동안 띠가 떠 있다가 사라진다. 그동안 무거운 작업을 하지 않게 사용자에게 알린다. 기대: 둘 다 종료 코드 `0`, 결과 파일의 마지막 줄이 `verdict: PASS`.
 
 ```powershell
-$app = Join-Path $env:LOCALAPPDATA 'Programs\WinHUD\WinHud.App.exe'
 $out = Join-Path (Get-Location) 'experiments\results\overlay.txt'
 (Start-Process -FilePath $app -ArgumentList 'stop' -Wait -PassThru).ExitCode
 (Start-Process -FilePath $app -ArgumentList "check --seconds 60 --out `"$out`"" -Wait -PassThru).ExitCode
@@ -382,6 +383,7 @@ schtasks /Run /TN "WinHUD SensorHost"
 - **주소를 저장하기 전에 한 번 받아 본다.** 잘못 붙여넣은 주소가 저장되어 일정 줄이 계속 "—"로 남는 일을 막는다.
 - **일정 주소는 `https://`만 받는다.** 주소 자체가 비밀이라 암호화되지 않은 연결로 보내지 않는다.
 - **설치는 앱의 `install` 명령이 한다.** 도우미와 같은 방식이다. 사용자 폴더에 설치하므로 관리자 승인이 없다.
+- **`install`은 HUD를 띄우지 않는다.** 설치 명령이 띄운 HUD는 그 명령의 자식 프로세스가 된다. 그러면 명령이 끝나기를 기다리는 쪽(PowerShell의 `Start-Process -Wait`는 자식 프로세스까지 기다린다)이 HUD가 끝날 때까지 돌아오지 못한다. 띄우는 것은 로그온이나 사용자가 한다.
 - **제거해도 설정과 일정 주소는 남긴다.** 다시 설치했을 때 그대로 쓰기 위해서다. 일정 주소는 입력 창에서 지운다.
 - **트레이에는 Windows Forms의 아이콘을 쓴다.** WPF에는 트레이 아이콘이 없다. 외부 패키지를 더하는 것보다 .NET에 들어 있는 것을 쓴다.
 - **XAML을 쓰지 않는다.** 2절에 적었다.
