@@ -8,7 +8,7 @@ public class SettingsLoaderTests
     public void Defaults_match_the_design_document()
     {
         var expected = new HudSettings(
-            new OverlaySettings(OverlayEdge.Right, 120, 0.6, true),
+            new OverlaySettings(OverlayEdge.Right, 120, 0.6, true, 12, OverlayLayout.Compact),
             new FullscreenSettings(0.75),
             "Ctrl+Alt+H",
             new ThresholdSettings(80, 95),
@@ -36,7 +36,7 @@ public class SettingsLoaderTests
             """
             {
               // 주석과 마지막 쉼표를 허용한다
-              "overlay": { "edge": "LEFT", "offsetY": 200, "opacity": 0.4, "hideOnFullscreenApp": false },
+              "overlay": { "edge": "LEFT", "offsetY": 200, "opacity": 0.4, "hideOnFullscreenApp": false, "marginX": 0, "layout": "Tall" },
               "fullscreen": { "opacity": 0.9 },
               "hotkey": "Ctrl+Shift+J",
               "thresholds": { "warn": 70, "critical": 90 },
@@ -47,7 +47,7 @@ public class SettingsLoaderTests
             """);
 
         var expected = new HudSettings(
-            new OverlaySettings(OverlayEdge.Left, 200, 0.4, false),
+            new OverlaySettings(OverlayEdge.Left, 200, 0.4, false, 0, OverlayLayout.Tall),
             new FullscreenSettings(0.9),
             "Ctrl+Shift+J",
             new ThresholdSettings(70, 90),
@@ -81,6 +81,12 @@ public class SettingsLoaderTests
     [InlineData("""{ "overlay": { "offsetY": -1 } }""", "overlay.offsetY")]
     [InlineData("""{ "overlay": { "offsetY": 12.5 } }""", "overlay.offsetY")]
     [InlineData("""{ "overlay": { "hideOnFullscreenApp": "yes" } }""", "overlay.hideOnFullscreenApp")]
+    [InlineData("""{ "overlay": { "marginX": -1 } }""", "overlay.marginX")]
+    [InlineData("""{ "overlay": { "marginX": 401 } }""", "overlay.marginX")]
+    [InlineData("""{ "overlay": { "marginX": 2.5 } }""", "overlay.marginX")]
+    [InlineData("""{ "overlay": { "marginX": "12" } }""", "overlay.marginX")]
+    [InlineData("""{ "overlay": { "layout": "wide" } }""", "overlay.layout")]
+    [InlineData("""{ "overlay": { "layout": 1 } }""", "overlay.layout")]
     [InlineData("""{ "overlay": 3 }""", "overlay")]
     [InlineData("""{ "fullscreen": { "opacity": -0.1 } }""", "fullscreen.opacity")]
     [InlineData("""{ "hotkey": "" }""", "hotkey")]
@@ -102,6 +108,29 @@ public class SettingsLoaderTests
         Assert.Equal(HudSettings.Default, result.Settings);
         Assert.False(result.FileUnreadable);
         Assert.Equal(expectedKey, Assert.Single(result.InvalidKeys));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(400)]
+    public void The_edge_margin_accepts_its_whole_range(int marginX)
+    {
+        var result = SettingsLoader.Parse($$"""{ "overlay": { "marginX": {{marginX}} } }""");
+
+        Assert.Equal(marginX, result.Settings.Overlay.MarginX);
+        Assert.Empty(result.InvalidKeys);
+    }
+
+    [Theory]
+    [InlineData("compact", OverlayLayout.Compact)]
+    [InlineData("tall", OverlayLayout.Tall)]
+    [InlineData("TALL", OverlayLayout.Tall)]
+    public void The_layout_is_read_by_name(string name, OverlayLayout expected)
+    {
+        var result = SettingsLoader.Parse($$"""{ "overlay": { "layout": "{{name}}" } }""");
+
+        Assert.Equal(expected, result.Settings.Overlay.Layout);
+        Assert.Empty(result.InvalidKeys);
     }
 
     [Fact]

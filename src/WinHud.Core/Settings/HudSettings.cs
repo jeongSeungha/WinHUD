@@ -6,7 +6,21 @@ public enum OverlayEdge
     Left,
 }
 
-public sealed record OverlaySettings(OverlayEdge Edge, int OffsetY, double Opacity, bool HideOnFullscreenApp);
+/// <summary>오버레이의 형식(05 문서 14절). Compact는 내용 높이의 원형 게이지, Tall은 작업 영역 높이의 선 그래프다.</summary>
+public enum OverlayLayout
+{
+    Compact,
+    Tall,
+}
+
+/// <summary>MarginX는 작업 영역의 끝에서 띠까지의 거리다(WPF 단위).</summary>
+public sealed record OverlaySettings(
+    OverlayEdge Edge,
+    int OffsetY,
+    double Opacity,
+    bool HideOnFullscreenApp,
+    int MarginX,
+    OverlayLayout Layout);
 
 public sealed record FullscreenSettings(double Opacity);
 
@@ -44,7 +58,7 @@ public sealed record HudSettings(
     SensorSettings Sensor)
 {
     public static HudSettings Default { get; } = new(
-        new OverlaySettings(OverlayEdge.Right, 120, 0.6, true),
+        new OverlaySettings(OverlayEdge.Right, 120, 0.6, true, 12, OverlayLayout.Compact),
         new FullscreenSettings(0.75),
         "Ctrl+Alt+H",
         new ThresholdSettings(80, 95),

@@ -1,4 +1,4 @@
-# 01. 기반과 Core (계획 1/5)
+# 01. 기반과 Core (계획 1/6)
 
 > [개요](00-overview.md) 3절의 `WinHud.Core`와 빌드 기반의 설계다. 코드는 싣지 않는다. 코드는 소스에 있다.
 >
@@ -76,6 +76,8 @@ Mac에는 .NET을 설치하지 않는다. 빌드와 테스트는 GitHub Actions�
 |---|---|---|
 | `overlay.edge` | `right` | 오버레이를 붙일 쪽(`right`, `left`) |
 | `overlay.offsetY` | `120` | 화면 위에서부터의 거리(px) |
+| `overlay.marginX` | `12` | 화면 끝에서 띠까지의 거리(px, 0~400). 계획 5에서 더함([05](05-app-overlay.md) 14절) |
+| `overlay.layout` | `compact` | 오버레이 형식(`compact`, `tall`). 계획 5에서 더함([05](05-app-overlay.md) 14절) |
 | `overlay.opacity` | `0.6` | 오버레이 바탕의 불투명도(0~1). 낮을수록 뒤가 더 비친다 |
 | `overlay.hideOnFullscreenApp` | `true` | 다른 앱이 전체 화면일 때 숨김 |
 | `fullscreen.opacity` | `0.75` | 전체 화면 HUD 바탕의 불투명도(0~1) |
@@ -95,7 +97,7 @@ Mac에는 .NET을 설치하지 않는다. 빌드와 테스트는 GitHub Actions�
 | `thresholds.warn`이 `thresholds.critical`보다 작지 않다 | 둘 다 기본값 |
 | 날씨 좌표가 하나만 있거나 범위를 벗어났다 | 좌표 없음 |
 
-단축키 문자열이 어떤 키인지 해석하는 것은 계획 5에서 한다. 여기서는 비어 있지 않은지만 본다.
+단축키 문자열이 어떤 키인지 해석하는 것은 계획 6에서 한다. 여기서는 비어 있지 않은지만 본다.
 
 ## 8. 날씨와 일정
 

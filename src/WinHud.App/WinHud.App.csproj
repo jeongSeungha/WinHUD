@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>WinHud.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- DPI 인식은 app.manifest에서 정한다. 화면이 WPF라서 Windows Forms의 설정을 쓰지 않는다. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Windows Forms는 트레이 아이콘에만 쓴다. 이름이 WPF와 겹치지 않도록 자동으로 들어오는 using을 뺀다. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WinHud.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../WinHud.Core/WinHud.Core.csproj" />
+    <ProjectReference Include="../WinHud.Sources.Windows/WinHud.Sources.Windows.csproj" />
+  </ItemGroup>
+</Project>

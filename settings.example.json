@@ -3,7 +3,9 @@
     "edge": "right",
     "offsetY": 120,
     "opacity": 0.6,
-    "hideOnFullscreenApp": true
+    "hideOnFullscreenApp": true,
+    "marginX": 12,
+    "layout": "compact"
   },
   "fullscreen": {
     "opacity": 0.75

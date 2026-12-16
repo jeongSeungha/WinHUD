@@ -1,0 +1,363 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using WinHud.Core.Display;
+using WinHud.Core.Metrics;
+using WinHud.Core.Online;
+using WinHud.Core.Settings;
+
+namespace WinHud.App;
+
+/// <summary>
+/// 돌고 있는 HUD 하나(05 문서 2절). 설정 감시, 수집 한 벌, 오버레이 창, 트레이를 잇는다.
+/// 창과 이 클래스의 상태는 화면 스레드에서만 다룬다. 값을 읽는 일은 수집 한 벌이 스레드 풀에서 한다.
+/// </summary>
+internal sealed class HudHost
+{
+    /// <summary>화면을 다시 그리고 활성 창을 확인하는 간격(05 문서 5절, 6절).</summary>
+    public static readonly TimeSpan RedrawInterval = TimeSpan.FromSeconds(1);
+
+    private readonly string _settingsPath;
+    private readonly SecretStore _secrets;
+    private readonly TimeProvider _time;
+    private readonly Action<string> _log;
+    private readonly SnapshotStore _store = new();
+
+    // 긴 형식의 그래프에 쓸 최근 2분(05 문서 14.4절). 저장소처럼 앱이 쥐고 있어서 수집 한 벌을 다시 만들어도 이어진다.
+    private readonly MetricHistory _history = new();
+    private readonly Application _app;
+
+    private SettingsState _state = new(HudSettings.Default, false);
+    private OverlayWindow? _window;
+    private SettingsWatcher? _watcher;
+    private DispatcherTimer? _timer;
+    private TrayIcon? _tray;
+    private CalendarAddressWindow? _addressWindow;
+
+    // 수집 한 벌. 설정이나 일정 주소가 바뀌면 _wanted를 올리고, 맞추는 일(ReconcileAsync)이 새로 만든다.
+    private HudPipeline? _pipeline;
+    private IReadOnlyDictionary<string, TimeSpan> _intervals = new Dictionary<string, TimeSpan>();
+    private bool _agendaConfigured;
+    private Task _reconcile = Task.CompletedTask;
+    private int _wanted;
+    private int _built = -1;
+    private bool _collect;
+
+    private bool _closing;
+    private ExitCode _exitCode = ExitCode.Ok;
+
+    public HudHost(string settingsPath, SecretStore secrets, TimeProvider time, Action<string> log)
+    {
+        _settingsPath = settingsPath;
+        _secrets = secrets;
+        _time = time;
+        _log = log;
+        _app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+    }
+
+    /// <summary>1초마다의 확인이 끝날 때마다 화면 스레드에서 불린다. check 명령이 이때 HUD를 본다.</summary>
+    public event Action? Ticked;
+
+    /// <summary>값이 모이는 저장소.</summary>
+    public SnapshotStore Store => _store;
+
+    /// <summary>지금의 창과 수집 상태. 화면 스레드에서 부른다.</summary>
+    public HudLook Look() => new(
+        _window?.Look(),
+        _pipeline?.Subscribed ?? Array.Empty<string>(),
+        _pipeline?.SensorsConnected ?? false,
+        _pipeline?.SensorServerProcessId,
+        _agendaConfigured);
+
+    /// <summary>HUD를 띄우고 끝날 때까지 돌린다. exitRequested가 켜지면 끝낸다.</summary>
+    public ExitCode Run(WaitHandle exitRequested)
+    {
+        _app.DispatcherUnhandledException += (_, unhandled) =>
+        {
+            unhandled.Handled = true;
+            Crash(unhandled.Exception);
+        };
+        _app.Startup += (_, _) => Start();
+
+        // 다른 프로세스의 stop, install, uninstall이 끝내라고 알리면 화면 스레드에서 끝낸다.
+        var waiting = ThreadPool.RegisterWaitForSingleObject(
+            exitRequested,
+            (_, _) => _app.Dispatcher.InvokeAsync(RequestExit),
+            null,
+            Timeout.Infinite,
+            executeOnlyOnce: true);
+        try
+        {
+            _app.Run();
+        }
+        finally
+        {
+            waiting.Unregister(null);
+
+            // 트레이 아이콘은 치우지 않으면 프로세스가 끝난 뒤에도 남아 보인다.
+            _tray?.Dispose();
+        }
+
+        return _exitCode;
+    }
+
+    /// <summary>HUD를 끝낸다. 읽는 중인 것이 끝나기를 기다렸다가 닫는다.</summary>
+    public void RequestExit() => _ = CloseAsync();
+
+    private void Start()
+    {
+        var loaded = SettingsLoader.LoadFile(_settingsPath);
+        _state = SettingsState.AtStartup(loaded);
+        _log("hud: started");
+        LogSettings(loaded);
+
+        _window = new OverlayWindow(_state.Settings.Overlay);
+        _watcher = new SettingsWatcher(_settingsPath, _time, () => _app.Dispatcher.InvokeAsync(ReloadSettings));
+        _timer = new DispatcherTimer(RedrawInterval, DispatcherPriority.Normal, (_, _) => Tick(), _app.Dispatcher);
+
+        // 메뉴에서 고른 일은 화면 스레드의 일로 넘겨서 한다.
+        _tray = new TrayIcon(
+            new Autostart(),
+            Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, AppPaths.ExecutableName),
+            () => _app.Dispatcher.InvokeAsync(OpenCalendarAddress),
+            () => _app.Dispatcher.InvokeAsync(RequestExit),
+            _log,
+            Crash);
+        Tick();
+    }
+
+    // 트레이의 "일정 주소 입력". 창은 하나만 연다.
+    private void OpenCalendarAddress()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        if (_addressWindow is { } open)
+        {
+            open.Activate();
+            return;
+        }
+
+        var window = new CalendarAddressWindow(_secrets, _time, CalendarAddressChanged);
+        window.Closed += (_, _) => _addressWindow = null;
+        _addressWindow = window;
+        window.Show();
+        window.Activate();
+    }
+
+    // 일정 주소를 넣었거나(items는 그때 받아 본 일정) 지웠다(null). 설정이 바뀐 것과 같게 수집 한 벌을 다시 만든다(05 문서 4절).
+    private void CalendarAddressChanged(IReadOnlyList<AgendaItem>? items)
+    {
+        if (items is not null)
+        {
+            // 받아 본 일정을 바로 보인다. 앞의 주소에서 받은 일정이 남아 보이지 않게 한다.
+            _store.Publish(MetricKeys.Agenda, MetricReading<IReadOnlyList<AgendaItem>>.Ok(items, _time.GetUtcNow()));
+        }
+
+        _log(items is null ? "calendar: address removed" : "calendar: address saved");
+        _wanted++;
+        Tick();
+    }
+
+    private void Tick()
+    {
+        if (_closing || _window is null)
+        {
+            return;
+        }
+
+        Refresh(_window);
+        Ticked?.Invoke();
+    }
+
+    // 1초마다: 다른 앱이 전체 화면인지 보고, 최근 값을 기록하고, 창을 제자리에 두고, 저장소를 읽어 다시 그린다.
+    private void Refresh(OverlayWindow window)
+    {
+        var overlay = _state.Settings.Overlay;
+        var hidden = overlay.HideOnFullscreenApp && FullscreenRule.IsFullscreenApp(User32.Foreground());
+        var now = _time.GetLocalNow();
+        _collect = !hidden;
+        Reconcile();
+
+        // 짧은 형식에서도 기록한다. 형식을 바꿨을 때 그래프가 빈 채로 시작하지 않게 한다.
+        // 숨어 읽기를 멈춘 동안은 저장소에 마지막 값이 남아 있으므로 빈 칸을 넣는다.
+        if (hidden)
+        {
+            _history.RecordGap(now);
+            window.SetShown(false);
+            return;
+        }
+
+        _history.Record(_store, now);
+        var options = new OverlayOptions(_state.Settings.Thresholds, _intervals, _agendaConfigured, _state.Unreadable);
+        if (window.Layout == OverlayLayout.Tall)
+        {
+            window.Draw(OverlayPresenter.BuildTall(_store, _history, options, now, window.AgendaCapacity));
+        }
+        else
+        {
+            window.Draw(OverlayPresenter.Build(_store, options, now));
+        }
+
+        window.SetShown(true);
+        window.KeepOnTop();
+        window.Place();
+    }
+
+    // 설정 파일이 바뀌었다(05 문서 4절). 같으면 아무것도 하지 않고, 다르면 수집 한 벌을 다시 만들고 창에 다시 적용한다.
+    private void ReloadSettings()
+    {
+        if (_closing || _window is null)
+        {
+            return;
+        }
+
+        var loaded = SettingsLoader.LoadFile(_settingsPath);
+        var next = _state.Reloaded(loaded);
+        if (next == _state)
+        {
+            return;
+        }
+
+        var changed = next.Settings != _state.Settings;
+        _state = next;
+        _log("settings: reloaded");
+        LogSettings(loaded);
+        if (changed)
+        {
+            _wanted++;
+            _window.Apply(next.Settings.Overlay);
+        }
+
+        Tick();
+    }
+
+    // 항목의 이름만 남긴다. 값은 남기지 않는다.
+    private void LogSettings(SettingsLoadResult loaded)
+    {
+        if (loaded.FileUnreadable)
+        {
+            _log("settings: the file could not be read");
+        }
+        else if (loaded.InvalidKeys.Count > 0)
+        {
+            _log("settings: defaults used for " + string.Join(", ", loaded.InvalidKeys));
+        }
+    }
+
+    private void Reconcile()
+    {
+        if (_reconcile.IsCompleted)
+        {
+            _reconcile = ReconcileAsync();
+        }
+    }
+
+    // 수집 한 벌을 지금 바라는 상태(_wanted, _collect)에 맞춘다. 한 번에 하나만 돌고, 도는 동안 바뀐 것은 다음 바퀴에서 본다.
+    private async Task ReconcileAsync()
+    {
+        try
+        {
+            while (!_closing)
+            {
+                var pipeline = _pipeline;
+                if (pipeline is null || _built != _wanted)
+                {
+                    _pipeline = null;
+                    if (pipeline is not null)
+                    {
+                        await Task.Run(() => pipeline.DisposeAsync().AsTask());
+                    }
+
+                    var version = _wanted;
+                    var settings = _state.Settings;
+                    var address = ReadCalendarAddress();
+
+                    // 수집기는 화면 스레드 밖에서 만든다. 읽는 것도 닫는 것도 스레드 풀에서 한다.
+                    var created = await Task.Run(() => HudPipeline.Create(settings, address, _store, _time, _log));
+                    _pipeline = created;
+                    _built = version;
+                    _intervals = created.Intervals;
+                    _agendaConfigured = created.AgendaConfigured;
+                }
+                else if (_collect && !pipeline.IsCollecting)
+                {
+                    pipeline.StartCollecting();
+                }
+                else if (!_collect && pipeline.IsCollecting)
+                {
+                    await pipeline.StopCollectingAsync();
+                }
+                else
+                {
+                    return;
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            Crash(error);
+        }
+    }
+
+    // 일정 주소가 없으면 null이다. 주소는 비밀이라 어디에도 적지 않는다.
+    private Uri? ReadCalendarAddress()
+    {
+        try
+        {
+            return CalendarAddress.TryParse(_secrets.Read(SecretStore.CalendarAddressName), out var address) ? address : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            _log($"calendar: the saved address could not be read ({ErrorText.Kind(error)})");
+            return null;
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        _closing = true;
+        _timer?.Stop();
+        _watcher?.Dispose();
+        try
+        {
+            await _reconcile;
+            if (_pipeline is { } pipeline)
+            {
+                _pipeline = null;
+                await Task.Run(() => pipeline.DisposeAsync().AsTask());
+            }
+
+            _log("hud: stopped");
+        }
+        catch (Exception error)
+        {
+            Crash(error);
+        }
+
+        _window?.Close();
+        _app.Shutdown();
+    }
+
+    // 개요 7절: 처리하지 못한 예외는 로그를 남기고 끝낸다. 스스로 다시 시작하지 않는다.
+    private void Crash(Exception error)
+    {
+        if (_exitCode == ExitCode.Crashed)
+        {
+            return;
+        }
+
+        _exitCode = ExitCode.Crashed;
+        _closing = true;
+        _log("hud: stopped by " + ErrorText.Crash(error));
+        _timer?.Stop();
+        _app.Shutdown();
+    }
+}

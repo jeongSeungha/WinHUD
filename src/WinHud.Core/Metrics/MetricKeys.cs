@@ -1,3 +1,4 @@
+using WinHud.Core.Online;
 using WinHud.Core.Sensors;
 
 namespace WinHud.Core.Metrics;
@@ -31,4 +32,7 @@ public static class MetricKeys
 
     /// <summary>화면에 보여줄 온도와 팬. 센서 도우미에서 받는다.</summary>
     public static readonly MetricKey<SensorPanel> Sensors = new("sensors");
+
+    /// <summary>오늘 일정. 종일 일정이 먼저, 그다음 시작 시각 순이다. 일정 주소에서 받는다.</summary>
+    public static readonly MetricKey<IReadOnlyList<AgendaItem>> Agenda = new("agenda");
 }
