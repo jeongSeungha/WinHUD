@@ -18,10 +18,12 @@
 | `WinHud.slnx` | 솔루션. `src/`, `tests/`, `experiments/`의 프로젝트를 담는다 |
 | `global.json` | .NET SDK 10.0.100 이상(같은 10.0 안에서 최신) |
 | `Directory.Build.props` | 모든 프로젝트에 null 검사와 암시적 `using`을 켠다 |
-| `.github/workflows/build.yml` | 푸시할 때마다 windows-latest에서 복원 → 빌드(Release) → 테스트 → 시험 실행 |
+| `.github/workflows/build.yml` | 푸시할 때마다 windows-latest에서 복원 → 빌드(Release) → 테스트 → 시험 실행. 메시지에 `[skip ci]`가 있는 커밋에서는 돌지 않는다 |
 | `scripts/ci-wait.sh` | 현재 커밋의 자동 빌드가 끝날 때까지 기다린다. 통과하면 테스트 요약 줄을, 실패하면 실패 로그의 끝을 보여준다 |
 
-Mac에는 .NET을 설치하지 않는다. 빌드와 테스트는 GitHub Actions에서만 돌고, Mac에서는 푸시한 뒤 `scripts/ci-wait.sh`로 결과를 본다.
+Mac에는 .NET을 설치하지 않는다. Mac에서 작업할 때는 빌드와 테스트가 GitHub Actions에서만 돌고, 푸시한 뒤 `scripts/ci-wait.sh`로 결과를 본다.
+
+Windows PC에서 작업할 때는 빌드와 테스트를 PC에서 직접 돌린다. 그래서 PC에서 만든 커밋은 메시지 끝에 `[skip ci]`를 붙여 자동 빌드를 돌리지 않는다(11절).
 
 ## 3. 구성 요소
 
@@ -153,3 +155,4 @@ Ical.Net 5.2.4의 소스에서 확인하고 설계에 반영한 것:
 - **시간과 HTTP를 밖에서 받는다.** 주기, 재시도, 오래된 값 판정을 실제로 기다리지 않고 테스트하기 위해서다.
 - **Mac에 .NET을 설치하지 않는다.** 확인은 자동 빌드에서만 한다(사용자 결정, 2026-12-15). 그래서 작업마다 테스트를 먼저 푸시해 실패를 보고, 구현을 푸시해 통과를 본다.
 - **브랜치와 커밋.** `main`에서 `develop`을 만들고 작업은 `feature/…`에서 한다. 끝나면 `develop`으로 PR을 올린다. 커밋 메시지는 `type(scope): subject` 한 줄, 영어다.
+- **PC에서 만든 커밋은 자동 빌드를 건너뛴다.** 자동 빌드는 Mac에서 Windows 빌드를 할 수 없어서 둔 것이다. PC에서는 빌드와 테스트를 직접 돌리므로 겹친다. 그래서 PC에서는 커밋 메시지 끝에 ` [skip ci]`를 붙인다(예: `fix(app): keep the width [skip ci]`). PR을 병합할 때 생기는 커밋에도 붙인다. 테스트를 먼저 커밋해 실패를 보는 순서는 PC에서 테스트를 돌려 확인한다(사용자 결정, 2026-12-16).
