@@ -39,3 +39,4 @@ manual.trayMenu: ok
 manual.agendaShown: ok
 manual.scaleChange: ok
 manual.resume: ok
+manual.startsAtLogon: ok
