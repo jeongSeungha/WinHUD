@@ -19,9 +19,10 @@ public class MetricKeysTests
             MetricKeys.Processes.Name,
             MetricKeys.ActiveWindow.Name,
             MetricKeys.Media.Name,
+            MetricKeys.Sensors.Name,
         };
 
-        Assert.Equal(10, names.Distinct().Count());
+        Assert.Equal(11, names.Distinct().Count());
     }
 
     [Fact]
