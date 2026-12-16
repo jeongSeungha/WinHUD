@@ -18,6 +18,9 @@ internal static class Theme
     public static readonly Brush Warn = Frozen(0xFF, 0xFF, 0xB0, 0x40);
     public static readonly Brush Critical = Frozen(0xFF, 0xFF, 0x5A, 0x5A);
 
+    /// <summary>긴 형식의 네트워크 그래프에서 보내는 속도의 선. 받는 속도는 Line이다.</summary>
+    public static readonly Brush Upload = Frozen(0xFF, 0xB4, 0x8C, 0xF0);
+
     /// <summary>숫자에 쓰는 고정폭 글꼴.</summary>
     public static readonly FontFamily Mono = new("Consolas");
 

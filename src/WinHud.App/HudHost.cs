@@ -22,6 +22,9 @@ internal sealed class HudHost
     private readonly TimeProvider _time;
     private readonly Action<string> _log;
     private readonly SnapshotStore _store = new();
+
+    // 긴 형식의 그래프에 쓸 최근 2분(05 문서 14.4절). 저장소처럼 앱이 쥐고 있어서 수집 한 벌을 다시 만들어도 이어진다.
+    private readonly MetricHistory _history = new();
     private readonly Application _app;
 
     private SettingsState _state = new(HudSettings.Default, false);
@@ -169,21 +172,35 @@ internal sealed class HudHost
         Ticked?.Invoke();
     }
 
-    // 1초마다: 다른 앱이 전체 화면인지 보고, 창을 제자리에 두고, 저장소를 읽어 다시 그린다.
+    // 1초마다: 다른 앱이 전체 화면인지 보고, 최근 값을 기록하고, 창을 제자리에 두고, 저장소를 읽어 다시 그린다.
     private void Refresh(OverlayWindow window)
     {
         var overlay = _state.Settings.Overlay;
         var hidden = overlay.HideOnFullscreenApp && FullscreenRule.IsFullscreenApp(User32.Foreground());
+        var now = _time.GetLocalNow();
         _collect = !hidden;
         Reconcile();
+
+        // 짧은 형식에서도 기록한다. 형식을 바꿨을 때 그래프가 빈 채로 시작하지 않게 한다.
+        // 숨어 읽기를 멈춘 동안은 저장소에 마지막 값이 남아 있으므로 빈 칸을 넣는다.
         if (hidden)
         {
+            _history.RecordGap(now);
             window.SetShown(false);
             return;
         }
 
+        _history.Record(_store, now);
         var options = new OverlayOptions(_state.Settings.Thresholds, _intervals, _agendaConfigured, _state.Unreadable);
-        window.Draw(OverlayPresenter.Build(_store, options, _time.GetLocalNow()));
+        if (window.Layout == OverlayLayout.Tall)
+        {
+            window.Draw(OverlayPresenter.BuildTall(_store, _history, options, now, window.AgendaCapacity));
+        }
+        else
+        {
+            window.Draw(OverlayPresenter.Build(_store, options, now));
+        }
+
         window.SetShown(true);
         window.KeepOnTop();
         window.Place();

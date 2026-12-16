@@ -165,9 +165,9 @@ internal sealed class OverlayPanel : Grid
         _agendaReceived.Visibility = row.ReceivedAt is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private static double Dim(bool dimmed) => dimmed ? Theme.StaleOpacity : 1;
+    internal static double Dim(bool dimmed) => dimmed ? Theme.StaleOpacity : 1;
 
-    private static TextBlock Text(FontFamily font, double size, Brush brush) => new()
+    internal static TextBlock Text(FontFamily font, double size, Brush brush) => new()
     {
         FontFamily = font,
         FontSize = size,
@@ -175,7 +175,7 @@ internal sealed class OverlayPanel : Grid
         VerticalAlignment = VerticalAlignment.Center,
     };
 
-    private static Rectangle Divider() => new()
+    internal static Rectangle Divider() => new()
     {
         Height = 1,
         Fill = Theme.Divider,

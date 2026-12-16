@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using WinHud.Core.Display;
 using WinHud.Core.Metrics;
+using WinHud.Core.Settings;
 using WinHud.Sources.Windows;
 
 namespace WinHud.App;
@@ -45,9 +46,13 @@ internal static class CheckCommand
 
         if (probe.LastWindow is { } window)
         {
+            report.Add("window.layout", window.Layout == OverlayLayout.Tall ? "tall" : "compact");
+            report.Add("window.margin", window.Margin);
             report.Add("window.scale", window.Scale, "0.00");
             report.Add("window.rect", Text(window.Window));
-            report.Add("window.target", $"{window.TargetLeft},{window.TargetTop}");
+            report.Add(
+                "window.target",
+                window.TargetHeight is { } height ? $"{window.TargetLeft},{window.TargetTop},height {height}" : $"{window.TargetLeft},{window.TargetTop}");
             report.Add("window.workArea", Text(window.WorkArea));
         }
 
@@ -139,7 +144,7 @@ internal static class CheckCommand
                 LastWindow = window;
                 _visibleLooks++;
                 _missingStyles |= ~window.ExStyle & OverlayChecks.RequiredStyles;
-                if (window.Window.Left != window.TargetLeft || window.Window.Top != window.TargetTop)
+                if (!window.IsAtTarget)
                 {
                     _misplacedLooks++;
                 }

@@ -60,6 +60,10 @@ internal static class User32
     public static void MoveTopmost(IntPtr window, int left, int top) =>
         SetWindowPos(window, Topmost, left, top, 0, 0, NoSize | NoActivate);
 
+    /// <summary>창을 옮기고 크기를 바꾸고 항상 위로 올린다. 포커스를 가져오지 않는다.</summary>
+    public static void MoveSizeTopmost(IntPtr window, int left, int top, int width, int height) =>
+        SetWindowPos(window, Topmost, left, top, width, height, NoActivate);
+
     /// <summary>자리는 그대로 두고 항상 위로만 올린다.</summary>
     public static void RaiseTopmost(IntPtr window) =>
         SetWindowPos(window, Topmost, 0, 0, 0, 0, NoMove | NoSize | NoActivate);
