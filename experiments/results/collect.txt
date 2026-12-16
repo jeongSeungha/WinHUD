@@ -1,0 +1,40 @@
+experiment: collect
+time: 2026-12-16T10:40:18+09:00
+seconds: 30
+processors: 16
+pingHost: 1.1.1.1
+cpu.total: 10.1
+cpu.cores: 16 | 10.5 100.0 26.4 57.6 1.3 1.5 2.7 2.7 2.7 6.0 2.9 8.6 0.6 0.4 0.6 0.4
+memory: 18.1 / 31.1 GiB
+gpu: NVIDIA GeForce RTX 4070 Ti | 0.3 % | 1.1 / 11.7 GiB
+disks: C: 861.7 / 1862.4 GiB | D: 447.6 / 930.9 GiB | G: 8.6 / 15.0 GiB
+network: connected | 이더넷 | address set | down 25.5 KB/s | up 61.3 KB/s
+ping: 3.0 ms
+processes: 5 | 0.1 0.0 0.0 0.0 0.0
+activeWindow: title 6 chars | process 6 chars
+media: playing | title 67 chars | artist 4 chars
+status.cpu.total: ok
+status.cpu.cores: ok
+status.memory: ok
+status.gpu: ok
+status.disks: ok
+status.network: ok
+status.ping: ok
+status.processes: ok
+status.activeWindow: ok
+status.media: ok
+selfCpuPercent: 0.24
+verdict: PASS
+check.processors: ok
+check.memory: ok
+check.disks: ok
+check.cpu: ok
+check.gpu.name: ok
+check.gpu.memory: ok
+check.gpu.usage: ok
+check.network: ok
+check.ping: ok
+visual.activeWindow: ok
+visual.media: ok
+visual.processes: ok
+visual.address: ok
