@@ -9,6 +9,16 @@ public static class DisplayFormat
 
     private static readonly string[] RateUnits = { "B/s", "KB/s", "MB/s", "GB/s" };
 
+    // DayOfWeek의 순서(일요일이 0)와 같다.
+    private static readonly string[] DayNames = { "일", "월", "화", "수", "목", "금", "토" };
+
+    /// <summary>24시간제의 시와 분. 주어진 시각의 시간대 그대로 적는다.</summary>
+    public static string Clock(DateTimeOffset time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>"12월 15일 (화)" 모양의 날짜. PC의 언어 설정과 관계없이 같다.</summary>
+    public static string Date(DateTimeOffset time) =>
+        string.Create(CultureInfo.InvariantCulture, $"{time.Month}월 {time.Day}일 ({DayNames[(int)time.DayOfWeek]})");
+
     public static string Percent(double value) => Whole(value) + "%";
 
     public static string Temperature(double celsius) => Whole(celsius) + "°";
