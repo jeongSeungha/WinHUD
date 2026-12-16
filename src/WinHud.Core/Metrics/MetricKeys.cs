@@ -1,0 +1,29 @@
+namespace WinHud.Core.Metrics;
+
+/// <summary>항목 이름. 수집기는 이 이름으로 값을 넣고 화면은 이 이름으로 값을 읽는다.</summary>
+public static class MetricKeys
+{
+    /// <summary>CPU 전체 사용률(%).</summary>
+    public static readonly MetricKey<double> CpuTotal = new("cpu.total");
+
+    /// <summary>논리 프로세서별 사용률(%). 번호 순이다.</summary>
+    public static readonly MetricKey<IReadOnlyList<double>> CpuCores = new("cpu.cores");
+
+    public static readonly MetricKey<MemoryUsage> Memory = new("memory");
+
+    public static readonly MetricKey<GpuUsage> Gpu = new("gpu");
+
+    public static readonly MetricKey<IReadOnlyList<DiskUsage>> Disks = new("disks");
+
+    public static readonly MetricKey<NetworkState> Network = new("network");
+
+    /// <summary>핑 응답 시간(ms).</summary>
+    public static readonly MetricKey<double> Ping = new("ping");
+
+    /// <summary>CPU를 많이 쓰는 순으로 최대 5개.</summary>
+    public static readonly MetricKey<IReadOnlyList<ProcessUsage>> Processes = new("processes");
+
+    public static readonly MetricKey<ActiveWindow> ActiveWindow = new("activeWindow");
+
+    public static readonly MetricKey<MediaInfo> Media = new("media");
+}
