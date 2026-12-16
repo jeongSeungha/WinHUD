@@ -11,8 +11,9 @@ public class SensorPipeClientTests
 
     private static string NewName() => "WinHUD.Test." + Guid.NewGuid().ToString("N");
 
+    // 쓰기 버퍼를 준다. 버퍼가 0이면 상대가 읽을 때까지 쓰기가 끝나지 않는다.
     private static NamedPipeServerStream Server(string name) =>
-        new(name, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        new(name, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 4096);
 
     // 테스트에서는 서버가 이 테스트 프로세스다.
     private static string ThisExecutable() => PipeServerProcess.ExecutablePath(Environment.ProcessId);
