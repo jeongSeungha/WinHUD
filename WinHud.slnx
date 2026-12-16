@@ -9,6 +9,7 @@
     <Project Path="src/WinHud.Sources.Windows/WinHud.Sources.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/WinHud.App.Tests/WinHud.App.Tests.csproj" />
     <Project Path="tests/WinHud.Core.Tests/WinHud.Core.Tests.csproj" />
     <Project Path="tests/WinHud.SensorHost.Tests/WinHud.SensorHost.Tests.csproj" />
     <Project Path="tests/WinHud.Sources.Windows.Tests/WinHud.Sources.Windows.Tests.csproj" />
