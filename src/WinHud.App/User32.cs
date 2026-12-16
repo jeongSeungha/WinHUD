@@ -89,6 +89,11 @@ internal static class User32
             processId == (uint)Environment.ProcessId);
     }
 
+    /// <summary>비트맵에서 만든 아이콘 핸들을 지운다.</summary>
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DestroyIcon(IntPtr icon);
+
     private static PixelRect ToPixelRect(NativeRect rect) => new(rect.Left, rect.Top, rect.Right, rect.Bottom);
 
     [DllImport("user32.dll", ExactSpelling = true)]

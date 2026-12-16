@@ -3,12 +3,13 @@ using System.Windows;
 using System.Windows.Threading;
 using WinHud.Core.Display;
 using WinHud.Core.Metrics;
+using WinHud.Core.Online;
 using WinHud.Core.Settings;
 
 namespace WinHud.App;
 
 /// <summary>
-/// 돌고 있는 HUD 하나(05 문서 2절). 설정 감시, 수집 한 벌, 오버레이 창을 잇는다.
+/// 돌고 있는 HUD 하나(05 문서 2절). 설정 감시, 수집 한 벌, 오버레이 창, 트레이를 잇는다.
 /// 창과 이 클래스의 상태는 화면 스레드에서만 다룬다. 값을 읽는 일은 수집 한 벌이 스레드 풀에서 한다.
 /// </summary>
 internal sealed class HudHost
@@ -27,6 +28,8 @@ internal sealed class HudHost
     private OverlayWindow? _window;
     private SettingsWatcher? _watcher;
     private DispatcherTimer? _timer;
+    private TrayIcon? _tray;
+    private CalendarAddressWindow? _addressWindow;
 
     // 수집 한 벌. 설정이나 일정 주소가 바뀌면 _wanted를 올리고, 맞추는 일(ReconcileAsync)이 새로 만든다.
     private HudPipeline? _pipeline;
@@ -73,6 +76,9 @@ internal sealed class HudHost
         finally
         {
             waiting.Unregister(null);
+
+            // 트레이 아이콘은 치우지 않으면 프로세스가 끝난 뒤에도 남아 보인다.
+            _tray?.Dispose();
         }
 
         return _exitCode;
@@ -91,6 +97,50 @@ internal sealed class HudHost
         _window = new OverlayWindow(_state.Settings.Overlay);
         _watcher = new SettingsWatcher(_settingsPath, _time, () => _app.Dispatcher.InvokeAsync(ReloadSettings));
         _timer = new DispatcherTimer(RedrawInterval, DispatcherPriority.Normal, (_, _) => Tick(), _app.Dispatcher);
+
+        // 메뉴에서 고른 일은 화면 스레드의 일로 넘겨서 한다.
+        _tray = new TrayIcon(
+            new Autostart(),
+            Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, AppPaths.ExecutableName),
+            () => _app.Dispatcher.InvokeAsync(OpenCalendarAddress),
+            () => _app.Dispatcher.InvokeAsync(RequestExit),
+            _log,
+            Crash);
+        Tick();
+    }
+
+    // 트레이의 "일정 주소 입력". 창은 하나만 연다.
+    private void OpenCalendarAddress()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        if (_addressWindow is { } open)
+        {
+            open.Activate();
+            return;
+        }
+
+        var window = new CalendarAddressWindow(_secrets, _time, CalendarAddressChanged);
+        window.Closed += (_, _) => _addressWindow = null;
+        _addressWindow = window;
+        window.Show();
+        window.Activate();
+    }
+
+    // 일정 주소를 넣었거나(items는 그때 받아 본 일정) 지웠다(null). 설정이 바뀐 것과 같게 수집 한 벌을 다시 만든다(05 문서 4절).
+    private void CalendarAddressChanged(IReadOnlyList<AgendaItem>? items)
+    {
+        if (items is not null)
+        {
+            // 받아 본 일정을 바로 보인다. 앞의 주소에서 받은 일정이 남아 보이지 않게 한다.
+            _store.Publish(MetricKeys.Agenda, MetricReading<IReadOnlyList<AgendaItem>>.Ok(items, _time.GetUtcNow()));
+        }
+
+        _log(items is null ? "calendar: address removed" : "calendar: address saved");
+        _wanted++;
         Tick();
     }
 

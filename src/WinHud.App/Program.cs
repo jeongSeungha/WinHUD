@@ -24,6 +24,15 @@ internal static class Program
 
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var log = new FileLog(AppPaths.LogDirectory(localAppData), LogPrefix, TimeProvider.System);
+        var name = command.Length == 0 ? "hud" : command;
+
+        // 화면 스레드 밖에서 난 예외는 여기로 온다. 로그를 남기고 같은 종료 코드로 끝낸다.
+        AppDomain.CurrentDomain.UnhandledException += (_, unhandled) =>
+        {
+            var text = unhandled.ExceptionObject is Exception error ? ErrorText.Crash(error) : "an error that is not an exception";
+            log.Write($"{name}: stopped by {text}");
+            Environment.Exit((int)ExitCode.Crashed);
+        };
         try
         {
             var code = command switch
@@ -38,7 +47,7 @@ internal static class Program
         catch (Exception error)
         {
             // 개요 7절: 처리하지 못한 예외는 로그를 남기고 끝낸다. 스스로 다시 시작하지 않는다.
-            log.Write($"{(command.Length == 0 ? "hud" : command)}: stopped by {ErrorText.Crash(error)}");
+            log.Write($"{name}: stopped by {ErrorText.Crash(error)}");
             return (int)ExitCode.Crashed;
         }
     }
