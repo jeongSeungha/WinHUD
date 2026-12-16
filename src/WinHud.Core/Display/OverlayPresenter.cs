@@ -16,6 +16,9 @@ public static class OverlayPresenter
     public const string SettingsWarning = "설정 파일을 읽지 못함";
     public const string ReceivedSuffix = " 받음";
 
+    /// <summary>네트워크 그래프 세로축의 아래 한도(초당 바이트, 100 KB/s). 쉬는 동안의 작은 흔들림이 크게 보이지 않게 한다.</summary>
+    public const double NetworkScaleFloor = 100 * 1024;
+
     /// <summary>now는 화면의 시간대에서 본 현재 시각이다. 시계와 날짜, 다음 일정, 오래된 값의 기준이다.</summary>
     public static OverlayView Build(SnapshotStore store, OverlayOptions options, DateTimeOffset now)
     {
@@ -33,6 +36,87 @@ public static class OverlayPresenter
             Network(Latest(store, MetricKeys.Network, options, now)),
             Agenda(store, options, now),
             options.SettingsUnreadable ? SettingsWarning : null);
+    }
+
+    /// <summary>
+    /// 긴 형식에 그릴 것(05 문서 14.3절, 14.4절). 짧은 형식과 같은 줄은 Build와 같게 만들고,
+    /// 그래프는 history에서, 일정 칸은 들어가는 줄 수(agendaLines)만큼 만든다.
+    /// </summary>
+    public static TallView BuildTall(SnapshotStore store, MetricHistory history, OverlayOptions options, DateTimeOffset now, int agendaLines)
+    {
+        var down = history.Values(HistorySeries.NetworkDown);
+        var up = history.Values(HistorySeries.NetworkUp);
+        var scale = down.Concat(up).Where(value => value.HasValue).Select(value => value!.Value).DefaultIfEmpty(0).Max();
+        scale = Math.Max(NetworkScaleFloor, scale);
+
+        return new TallView(
+            Build(store, options, now),
+            Percent(history.Values(HistorySeries.Cpu)),
+            Percent(history.Values(HistorySeries.Gpu)),
+            Percent(history.Values(HistorySeries.Memory)),
+            Scaled(down, scale),
+            Scaled(up, scale),
+            DisplayFormat.Rate(scale),
+            AgendaLines(store, options, now, agendaLines));
+    }
+
+    private static GraphLine Percent(IReadOnlyList<double?> values) => Scaled(values, 100);
+
+    private static GraphLine Scaled(IReadOnlyList<double?> values, double top) =>
+        new(values.Select(value => value is { } v ? Math.Clamp(v / top, 0, 1) : (double?)null).ToArray());
+
+    // 짧은 형식의 일정 줄과 같은 규칙으로, 다음 일정 하나 대신 오늘 남은 일정을 들어가는 만큼 보인다.
+    // 다 못 넣으면 마지막 줄을 "외 N개"로 쓴다. 줄이 아무리 적어도 일정 하나와 "외 N개"는 보인다.
+    private static AgendaList AgendaLines(SnapshotStore store, OverlayOptions options, DateTimeOffset now, int agendaLines)
+    {
+        if (!options.AgendaConfigured)
+        {
+            return AgendaList.Hidden;
+        }
+
+        if (!store.TryGetLastOk(MetricKeys.Agenda, out var lastOk) || lastOk.Value is null)
+        {
+            return new AgendaList(true, new[] { DisplayFormat.Missing }, null, null, false);
+        }
+
+        // 다음 일정(CalendarClient.Next)과 같은 기준이다: 종일 일정은 빼고, 끝나지 않은 것을 시작 순으로.
+        var remaining = lastOk.Value
+            .Where(item => !item.IsAllDay && item.End > now)
+            .OrderBy(item => item.Start)
+            .Select(item => EventLine(item, now))
+            .ToList();
+
+        IReadOnlyList<string> lines;
+        string? more = null;
+        if (remaining.Count == 0)
+        {
+            lines = new[] { NoAgenda };
+        }
+        else if (remaining.Count <= Math.Max(1, agendaLines))
+        {
+            lines = remaining;
+        }
+        else
+        {
+            var shown = Math.Max(1, agendaLines - 1);
+            lines = remaining.Take(shown).ToList();
+            more = $"외 {remaining.Count - shown}개";
+        }
+
+        var (receivedAt, dimmed) = AgendaState(store, options, lastOk.Time, now);
+        return new AgendaList(true, lines, more, receivedAt, dimmed);
+    }
+
+    private static string EventLine(AgendaItem item, DateTimeOffset now) =>
+        (DisplayFormat.Clock(item.Start.ToOffset(now.Offset)) + " " + OneLine(item.Title)).TrimEnd();
+
+    // 마지막 조회가 실패했으면 받은 시각을 붙이고 흐리게, 아니면 오래됐을 때만 흐리게(설계 7절).
+    private static (string? ReceivedAt, bool IsDimmed) AgendaState(SnapshotStore store, OverlayOptions options, DateTimeOffset received, DateTimeOffset now)
+    {
+        var failed = store.TryGetLatest(MetricKeys.Agenda, out var latest) && !latest.IsOk;
+        return failed
+            ? (DisplayFormat.Clock(received.ToOffset(now.Offset)) + ReceivedSuffix, true)
+            : (null, IsStale(options, MetricKeys.Agenda.Name, received, now));
     }
 
     // 가장 최근 값이 정상일 때만 값이 있다. 실패와 미지원은 값이 없는 것으로 본다.
@@ -112,16 +196,11 @@ public static class OverlayPresenter
 
         // 다음 일정은 받을 때가 아니라 그릴 때 고른다. 받은 뒤에도 시간이 흐르면 바뀐다.
         var next = CalendarClient.Next(lastOk.Value, now);
-        var text = next is null ? NoAgenda : (DisplayFormat.Clock(next.Start.ToOffset(now.Offset)) + " " + OneLine(next.Title)).TrimEnd();
+        var text = next is null ? NoAgenda : EventLine(next, now);
 
-        var failed = store.TryGetLatest(MetricKeys.Agenda, out var latest) && !latest.IsOk;
-        if (failed)
-        {
-            // 설계 7절: 마지막으로 받은 값을 유지하고 받은 시각을 함께 보인다.
-            return new AgendaRow(true, text, DisplayFormat.Clock(lastOk.Time.ToOffset(now.Offset)) + ReceivedSuffix, true);
-        }
-
-        return new AgendaRow(true, text, null, IsStale(options, MetricKeys.Agenda.Name, lastOk.Time, now));
+        // 설계 7절: 마지막 조회가 실패하면 마지막으로 받은 값을 유지하고 받은 시각을 함께 보인다.
+        var (receivedAt, dimmed) = AgendaState(store, options, lastOk.Time, now);
+        return new AgendaRow(true, text, receivedAt, dimmed);
     }
 
     private static string OneLine(string text) => text.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
