@@ -64,3 +64,52 @@ jobs:
           Write-Host "install folder left behind: $left"
           if ($install.ExitCode -ne 0 -or $feed -ne 0 -or $uninstall.ExitCode -ne 0 -or $left) { exit 1 }
           exit 0
+      - name: Publish the app
+        run: dotnet publish src/WinHud.App/WinHud.App.csproj --configuration Release --no-restore --output artifacts/App
+      - name: Smoke-run the overlay
+        timeout-minutes: 3
+        run: |
+          $app = (Resolve-Path artifacts/App/WinHud.App.exe).Path
+          $out = Join-Path (Get-Location) 'artifacts\smoke-overlay.txt'
+          $check = Start-Process -FilePath $app -ArgumentList "check --smoke --seconds 15 --out `"$out`"" -Wait -PassThru
+          Write-Host "check exit code: $($check.ExitCode)"
+          Get-Content $out -ErrorAction SilentlyContinue
+          Get-ChildItem (Join-Path $env:LOCALAPPDATA 'WinHUD\logs') -Filter *.log -ErrorAction SilentlyContinue | Get-Content
+          exit $check.ExitCode
+      - name: Install the app, start it, stop it and remove it
+        timeout-minutes: 3
+        run: |
+          $app = (Resolve-Path artifacts/App/WinHud.App.exe).Path
+          $folder = Join-Path $env:LOCALAPPDATA 'Programs\WinHUD'
+          $installed = Join-Path $folder 'WinHud.App.exe'
+          $data = Join-Path $env:LOCALAPPDATA 'WinHUD'
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+
+          $install = Start-Process -FilePath $app -ArgumentList 'install' -Wait -PassThru
+          $copied = Test-Path $installed
+          $registered = $null -ne (Get-ItemProperty -Path $run -Name WinHUD -ErrorAction SilentlyContinue)
+          Write-Host "install exit code: $($install.ExitCode), copied: $copied, registered: $registered"
+          if (-not $copied) { exit 1 }
+
+          $hud = Start-Process -FilePath $installed -PassThru
+          $null = $hud.Handle
+          Start-Sleep -Seconds 8
+          $running = -not $hud.HasExited
+          $second = Start-Process -FilePath $installed -Wait -PassThru
+          Write-Host "hud running: $running, second start exit code: $($second.ExitCode)"
+
+          $stop = Start-Process -FilePath $installed -ArgumentList 'stop' -Wait -PassThru
+          $stopped = $hud.WaitForExit(15000)
+          Write-Host "stop exit code: $($stop.ExitCode), hud stopped: $stopped, hud exit code: $($hud.ExitCode)"
+          Get-ChildItem (Join-Path $data 'logs') -Filter *.log -ErrorAction SilentlyContinue | Get-Content
+
+          $uninstall = Start-Process -FilePath $app -ArgumentList 'uninstall' -Wait -PassThru
+          $left = (Test-Path $folder) -or (Test-Path $data)
+          $stillRegistered = $null -ne (Get-ItemProperty -Path $run -Name WinHUD -ErrorAction SilentlyContinue)
+          Write-Host "uninstall exit code: $($uninstall.ExitCode), folders left behind: $left, still registered: $stillRegistered"
+
+          $installedOk = $install.ExitCode -eq 0 -and $registered
+          $ranOk = $running -and $second.ExitCode -eq 4 -and $stop.ExitCode -eq 0 -and $stopped -and $hud.ExitCode -eq 0
+          $removedOk = $uninstall.ExitCode -eq 0 -and -not $left -and -not $stillRegistered
+          if (-not ($installedOk -and $ranOk -and $removedOk)) { exit 1 }
+          exit 0
