@@ -116,6 +116,21 @@ internal sealed class OverlayWindow : Window
         }
     }
 
+    /// <summary>실제 창에서 다시 읽은 상태. check 명령이 본다. 창이 한 번도 뜨지 않았으면 null이다.</summary>
+    public WindowLook? Look()
+    {
+        if (_handle == IntPtr.Zero
+            || User32.PrimaryWorkArea() is not { } workArea
+            || User32.WindowRect(_handle) is not { } window)
+        {
+            return null;
+        }
+
+        var scale = User32.Scale(_handle);
+        var (left, top) = OverlayGeometry.Target(workArea, window, scale, _settings);
+        return new WindowLook(User32.IsVisible(_handle), User32.ExStyle(_handle), window, workArea, left, top, scale);
+    }
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);

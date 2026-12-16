@@ -1,3 +1,4 @@
+using System.IO;
 using WinHud.Core.Logging;
 
 namespace WinHud.App;
@@ -7,6 +8,7 @@ namespace WinHud.App;
 /// install: 이 폴더의 파일을 설치 폴더로 복사하고 로그온 때 시작하도록 등록한다.
 /// uninstall: 등록과 설치 폴더, 로그를 지운다. 설정과 일정 주소는 남긴다.
 /// stop: 돌고 있는 HUD에 끝내라고 알리고 끝날 때까지 기다린다.
+/// check: HUD를 정해진 시간 동안 돌리고 본 것을 결과 파일로 남긴다.
 /// </summary>
 internal static class Program
 {
@@ -16,7 +18,9 @@ internal static class Program
     private static int Main(string[] args)
     {
         var command = args.Length == 0 ? "" : args[0];
-        var known = args.Length == 0 || (args.Length == 1 && command is "install" or "uninstall" or "stop");
+        var known = args.Length == 0
+            || (args.Length == 1 && command is "install" or "uninstall" or "stop")
+            || command == "check";
         if (!known)
         {
             return (int)ExitCode.Usage;
@@ -40,6 +44,7 @@ internal static class Program
                 "install" => NewInstaller(localAppData, log).Install(),
                 "uninstall" => NewInstaller(localAppData, log).Uninstall(),
                 "stop" => Stop(log),
+                "check" => Check(args[1..], log),
                 _ => RunHud(log),
             };
             return (int)code;
@@ -61,13 +66,35 @@ internal static class Program
             return ExitCode.AlreadyRunning;
         }
 
+        return NewHost(log).Run(instance.ExitRequested);
+    }
+
+    // HUD를 평소와 같은 경로로 띄워서 본다. 그래서 돌고 있는 HUD가 있으면 돌리지 않는다.
+    private static ExitCode Check(string[] arguments, FileLog log)
+    {
+        var options = CheckOptions.Parse(arguments, Path.Combine("experiments", "results", "overlay.txt"));
+        if (options is null)
+        {
+            return ExitCode.Usage;
+        }
+
+        using var instance = AppInstance.TryAcquire();
+        if (instance is null)
+        {
+            return ExitCode.AlreadyRunning;
+        }
+
+        return CheckCommand.Run(options, NewHost(log), instance.ExitRequested);
+    }
+
+    private static HudHost NewHost(FileLog log)
+    {
         var roamingAppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var host = new HudHost(
+        return new HudHost(
             AppPaths.SettingsFile(roamingAppData),
             new SecretStore(AppPaths.SecretsFile(roamingAppData)),
             TimeProvider.System,
             log.Write);
-        return host.Run(instance.ExitRequested);
     }
 
     private static Installer NewInstaller(string localAppData, FileLog log) =>

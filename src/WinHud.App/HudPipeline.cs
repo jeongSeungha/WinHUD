@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.IO;
+using System.IO.Pipes;
 using System.Net.Http;
 using WinHud.Core.Metrics;
 using WinHud.Core.Online;
@@ -48,6 +50,7 @@ internal sealed class HudPipeline : IAsyncDisposable
     private CancellationTokenSource? _collecting;
     private Task _loops = Task.CompletedTask;
     private int _firstConnect;
+    private int _sensorServerId;
     private volatile bool _sensorsConnected;
 
     /// <summary>owned는 이 한 벌이 닫힐 때 함께 닫을 것이다.</summary>
@@ -97,6 +100,16 @@ internal sealed class HudPipeline : IAsyncDisposable
 
     /// <summary>센서 도우미와 연결되어 있는지.</summary>
     public bool SensorsConnected => _sensorsConnected;
+
+    /// <summary>마지막으로 연결한 도우미의 프로세스 번호. 알 수 없으면 null이다. check 명령이 도우미의 CPU 시간을 재는 데 쓴다.</summary>
+    public int? SensorServerProcessId
+    {
+        get
+        {
+            var id = Volatile.Read(ref _sensorServerId);
+            return id == 0 ? null : id;
+        }
+    }
 
     /// <summary>이 PC에서 쓰는 한 벌. 일정 주소가 없으면 일정 수집기를 만들지 않는다.</summary>
     public static HudPipeline Create(HudSettings settings, Uri? calendarAddress, SnapshotStore store, TimeProvider time, Action<string> log)
@@ -192,6 +205,31 @@ internal sealed class HudPipeline : IAsyncDisposable
     }
 
     private async Task<Stream> ConnectSensorsAsync(CancellationToken cancellation)
+    {
+        var stream = await ConnectOrWaitAsync(cancellation).ConfigureAwait(false);
+        Volatile.Write(ref _sensorServerId, ServerProcessId(stream));
+        return stream;
+    }
+
+    // 연결의 상대가 이름 있는 파이프의 서버일 때만 알 수 있다. 모르면 0이다.
+    private static int ServerProcessId(Stream stream)
+    {
+        if (stream is not NamedPipeClientStream pipe)
+        {
+            return 0;
+        }
+
+        try
+        {
+            return PipeServerProcess.Id(pipe.SafePipeHandle);
+        }
+        catch (Exception error) when (error is Win32Exception or IOException or InvalidOperationException or ObjectDisposedException)
+        {
+            return 0;
+        }
+    }
+
+    private async Task<Stream> ConnectOrWaitAsync(CancellationToken cancellation)
     {
         if (Interlocked.Exchange(ref _firstConnect, 0) == 0)
         {

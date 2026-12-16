@@ -52,6 +52,20 @@ internal sealed class HudHost
         _app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
     }
 
+    /// <summary>1초마다의 확인이 끝날 때마다 화면 스레드에서 불린다. check 명령이 이때 HUD를 본다.</summary>
+    public event Action? Ticked;
+
+    /// <summary>값이 모이는 저장소.</summary>
+    public SnapshotStore Store => _store;
+
+    /// <summary>지금의 창과 수집 상태. 화면 스레드에서 부른다.</summary>
+    public HudLook Look() => new(
+        _window?.Look(),
+        _pipeline?.Subscribed ?? Array.Empty<string>(),
+        _pipeline?.SensorsConnected ?? false,
+        _pipeline?.SensorServerProcessId,
+        _agendaConfigured);
+
     /// <summary>HUD를 띄우고 끝날 때까지 돌린다. exitRequested가 켜지면 끝낸다.</summary>
     public ExitCode Run(WaitHandle exitRequested)
     {
@@ -144,7 +158,6 @@ internal sealed class HudHost
         Tick();
     }
 
-    // 1초마다: 다른 앱이 전체 화면인지 보고, 창을 제자리에 두고, 저장소를 읽어 다시 그린다.
     private void Tick()
     {
         if (_closing || _window is null)
@@ -152,21 +165,28 @@ internal sealed class HudHost
             return;
         }
 
+        Refresh(_window);
+        Ticked?.Invoke();
+    }
+
+    // 1초마다: 다른 앱이 전체 화면인지 보고, 창을 제자리에 두고, 저장소를 읽어 다시 그린다.
+    private void Refresh(OverlayWindow window)
+    {
         var overlay = _state.Settings.Overlay;
         var hidden = overlay.HideOnFullscreenApp && FullscreenRule.IsFullscreenApp(User32.Foreground());
         _collect = !hidden;
         Reconcile();
         if (hidden)
         {
-            _window.SetShown(false);
+            window.SetShown(false);
             return;
         }
 
         var options = new OverlayOptions(_state.Settings.Thresholds, _intervals, _agendaConfigured, _state.Unreadable);
-        _window.Draw(OverlayPresenter.Build(_store, options, _time.GetLocalNow()));
-        _window.SetShown(true);
-        _window.KeepOnTop();
-        _window.Place();
+        window.Draw(OverlayPresenter.Build(_store, options, _time.GetLocalNow()));
+        window.SetShown(true);
+        window.KeepOnTop();
+        window.Place();
     }
 
     // 설정 파일이 바뀌었다(05 문서 4절). 같으면 아무것도 하지 않고, 다르면 수집 한 벌을 다시 만들고 창에 다시 적용한다.
