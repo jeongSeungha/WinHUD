@@ -4,6 +4,9 @@
     <RootNamespace>WinHud.Sources.Windows</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="WinHud.Sources.Windows.Tests" />
   </ItemGroup>
   <ItemGroup>
