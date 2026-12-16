@@ -28,9 +28,9 @@ internal sealed class TallPanel : Grid
     private readonly Border _backdrop;
     private readonly TextBlock _clock = OverlayPanel.Text(Theme.Mono, 20, Theme.Value);
     private readonly TextBlock _date = OverlayPanel.Text(Theme.Korean, TextSize, Theme.Label);
-    private readonly UsageCell _cpu = new("CPU", bar: false);
-    private readonly UsageCell _gpu = new("GPU", bar: false);
-    private readonly UsageCell _memory = new("메모리", bar: true);
+    private readonly UsageCell _cpu = new("CPU");
+    private readonly UsageCell _gpu = new("GPU");
+    private readonly UsageCell _memory = new("메모리");
     private readonly NetworkCell _network = new();
     private readonly Grid _agenda = new();
     private readonly StackPanel _agendaLines = new() { ClipToBounds = true };
@@ -186,16 +186,15 @@ internal sealed class TallPanel : Grid
         grid.Children.Add(child);
     }
 
-    /// <summary>CPU, GPU, 메모리 칸: 머리글 줄(이름, 사용률, 온도), 메모리만 사용률 막대, 그 아래 선 그래프.</summary>
+    /// <summary>CPU, GPU, 메모리 칸: 머리글 줄(이름, 사용률, 온도), 그 아래 그래프.</summary>
     private sealed class UsageCell
     {
         private readonly TextBlock _label = OverlayPanel.Text(Theme.Korean, TextSize, Theme.Label);
         private readonly TextBlock _percent = OverlayPanel.Text(Theme.Mono, TextSize, Theme.Value);
         private readonly TextBlock _temperature = OverlayPanel.Text(Theme.Mono, TextSize, Theme.Label);
-        private readonly BarGauge? _bar;
         private readonly LineGraph _graph = new() { Margin = new Thickness(0, 4, 0, 8) };
 
-        public UsageCell(string label, bool bar)
+        public UsageCell(string label)
         {
             _label.Text = label;
             var header = new Grid();
@@ -208,13 +207,6 @@ internal sealed class TallPanel : Grid
             header.Children.Add(_percent);
             header.Children.Add(_temperature);
             AddRow(Cell, header, GridLength.Auto);
-
-            if (bar)
-            {
-                _bar = new BarGauge { Height = 4, Margin = new Thickness(0, 4, 0, 0) };
-                AddRow(Cell, _bar, GridLength.Auto);
-            }
-
             AddRow(Cell, _graph, new GridLength(1, GridUnitType.Star));
         }
 
@@ -227,17 +219,12 @@ internal sealed class TallPanel : Grid
             _percent.Foreground = Theme.Number(row.Level);
             _temperature.Text = row.Temperature;
             _temperature.Opacity = OverlayPanel.Dim(row.TemperatureIsStale);
-            _bar?.Draw(row.Fraction, color);
             _graph.Draw((line, color));
 
             var dim = OverlayPanel.Dim(row.IsStale);
             _label.Opacity = dim;
             _percent.Opacity = dim;
             _graph.Opacity = dim;
-            if (_bar is not null)
-            {
-                _bar.Opacity = dim;
-            }
         }
     }
 
@@ -289,29 +276,6 @@ internal sealed class TallPanel : Grid
             _scale.Text = scale;
             _graph.Draw((up, Theme.Upload), (down, Theme.Line));
             Cell.Opacity = OverlayPanel.Dim(row.IsStale);
-        }
-    }
-
-    /// <summary>메모리의 사용률 막대. 빈 막대 위에 값만큼 채운다.</summary>
-    private sealed class BarGauge : FrameworkElement
-    {
-        private double _fraction;
-        private Brush _fill = Theme.Line;
-
-        public void Draw(double fraction, Brush fill)
-        {
-            _fraction = Math.Clamp(fraction, 0, 1);
-            _fill = fill;
-            InvalidateVisual();
-        }
-
-        protected override void OnRender(DrawingContext drawing)
-        {
-            drawing.DrawRectangle(Theme.Track, null, new Rect(0, 0, ActualWidth, ActualHeight));
-            if (_fraction > 0)
-            {
-                drawing.DrawRectangle(_fill, null, new Rect(0, 0, ActualWidth * _fraction, ActualHeight));
-            }
         }
     }
 }
