@@ -3,11 +3,12 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.Security;
 using System.Windows.Forms;
+using WinHud.Core.Settings;
 
 namespace WinHud.App;
 
 /// <summary>
-/// 트레이 아이콘과 메뉴(05 문서 7절, 06 문서 3절). WPF에는 트레이 아이콘이 없어서 Windows Forms의 것을 쓴다.
+/// 트레이 아이콘과 메뉴(05 문서 7절과 16절, 06 문서 3절). WPF에는 트레이 아이콘이 없어서 Windows Forms의 것을 쓴다.
 /// 아이콘은 그림 파일을 두지 않고 작은 고리 모양으로 그린다.
 /// </summary>
 internal sealed class TrayIcon : IDisposable
@@ -22,15 +23,20 @@ internal sealed class TrayIcon : IDisposable
     private readonly Icon _image = DrawRing();
     private readonly ContextMenuStrip _menu = new();
     private readonly ToolStripMenuItem _openFullscreen;
+    private readonly ToolStripMenuItem _layout = new("오버레이 형식");
+    private readonly ToolStripMenuItem _compact;
+    private readonly ToolStripMenuItem _tall;
     private readonly NotifyIcon _icon;
 
     /// <summary>
-    /// executablePath는 "로그온 때 시작"을 켤 때 등록할 실행 파일이다. failed는 메뉴에서 한 일이 예외로 끝났을 때 불린다.
+    /// executablePath는 "로그온 때 시작"을 켤 때 등록할 실행 파일이다. setLayout은 "오버레이 형식"에서 고른 형식을 받는다.
+    /// failed는 메뉴에서 한 일이 예외로 끝났을 때 불린다.
     /// </summary>
     public TrayIcon(
         Autostart autostart,
         string executablePath,
         Action openFullscreen,
+        Action<OverlayLayout> setLayout,
         Action openCalendarAddress,
         Action exit,
         Action<string> log,
@@ -44,7 +50,12 @@ internal sealed class TrayIcon : IDisposable
         var startAtLogon = new ToolStripMenuItem("로그온 때 시작");
         startAtLogon.Click += (_, _) => ToggleAutostart();
         _openFullscreen = new ToolStripMenuItem("전체 화면 열기", null, (_, _) => openFullscreen());
+        _compact = new ToolStripMenuItem("짧게", null, (_, _) => setLayout(OverlayLayout.Compact));
+        _tall = new ToolStripMenuItem("길게", null, (_, _) => setLayout(OverlayLayout.Tall));
+        _layout.DropDownItems.Add(_compact);
+        _layout.DropDownItems.Add(_tall);
         _menu.Items.Add(_openFullscreen);
+        _menu.Items.Add(_layout);
         _menu.Items.Add(new ToolStripMenuItem("일정 주소 입력…", null, (_, _) => openCalendarAddress()));
         _menu.Items.Add(startAtLogon);
         _menu.Items.Add(new ToolStripMenuItem("종료", null, (_, _) => exit()));
@@ -66,6 +77,17 @@ internal sealed class TrayIcon : IDisposable
 
     /// <summary>"전체 화면 열기" 옆에 단축키를 적는다. 등록하지 못했으면 null을 주어 지운다.</summary>
     public void ShowHotkey(string? hotkey) => _openFullscreen.ShortcutKeyDisplayString = hotkey;
+
+    /// <summary>
+    /// "오버레이 형식"에서 지금 쓰는 형식에 체크를 둔다. canChange가 false면 메뉴를 흐리게 한다.
+    /// 설정 파일을 해석할 수 없는 동안에는 앱이 그 파일을 고쳐 쓰지 않는다(05 문서 16.1절).
+    /// </summary>
+    public void ShowLayout(OverlayLayout layout, bool canChange)
+    {
+        _compact.Checked = layout == OverlayLayout.Compact;
+        _tall.Checked = layout == OverlayLayout.Tall;
+        _layout.Enabled = canChange;
+    }
 
     /// <summary>트레이 알림을 한 번 띄운다.</summary>
     public void Notify(string text) => _icon.ShowBalloonTip(NoticeMilliseconds, "WinHUD", text, ToolTipIcon.Warning);

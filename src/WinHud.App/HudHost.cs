@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Threading;
 using WinHud.Core.Display;
@@ -158,15 +159,53 @@ internal sealed class HudHost
             new Autostart(),
             Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, AppPaths.ExecutableName),
             () => _app.Dispatcher.InvokeAsync(OpenFullscreen),
+            layout => _app.Dispatcher.InvokeAsync(() => ChangeLayout(layout)),
             () => _app.Dispatcher.InvokeAsync(OpenCalendarAddress),
             () => _app.Dispatcher.InvokeAsync(RequestExit),
             _log,
             Crash);
 
+        ShowLayout();
+
         _hotkeys = new HotkeyRegistration();
         _hotkeys.Pressed += ToggleFullscreen;
         ApplyHotkey();
         Tick();
+    }
+
+    // 트레이의 "오버레이 형식"에 지금 형식을 체크한다. 설정 파일을 해석할 수 없는 동안에는 메뉴를 흐리게 둔다(05 문서 16.1절).
+    private void ShowLayout() => _tray?.ShowLayout(_state.Settings.Overlay.Layout, !_state.Unreadable);
+
+    // 트레이의 "오버레이 형식"에서 골랐다(05 문서 16절). 설정 파일의 overlay.layout만 고쳐 쓰고 바로 다시 읽는다.
+    // 그 뒤는 파일을 직접 고쳤을 때와 같은 경로다. 지금 형식을 골랐으면 파일을 쓰지 않는다.
+    private void ChangeLayout(OverlayLayout layout)
+    {
+        if (_closing || _window is null || layout == _state.Settings.Overlay.Layout)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!SettingsFile.SetOverlayLayout(_settingsPath, layout))
+            {
+                // 고르는 사이에 파일이 깨졌다. 깨진 파일은 고쳐 쓰지 않는다.
+                _log("settings: the layout was not changed (the file could not be read)");
+                _tray?.Notify("설정 파일을 해석할 수 없어 형식을 바꾸지 못했습니다. 파일을 고친 뒤 다시 골라 주세요.");
+                return;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or DecoderFallbackException)
+        {
+            // 설정 파일의 내용은 로그에 남기지 않는다. 예외의 종류만 남긴다.
+            _log($"settings: the layout could not be saved ({ErrorText.Kind(error)})");
+            _tray?.Notify("설정 파일을 읽거나 쓸 수 없어 형식을 바꾸지 못했습니다.");
+            return;
+        }
+
+        // 감시가 알리기를 기다리지 않고 바로 반영한다. 0.5초 뒤에 오는 알림은 같은 설정이라 아무것도 하지 않는다.
+        _log("settings: layout changed from the tray");
+        ReloadSettings();
     }
 
     // 설정의 단축키를 등록한다(06 문서 3절). 다른 프로그램이 같은 단축키를 쓰고 있으면 등록이 실패한다.
@@ -404,6 +443,7 @@ internal sealed class HudHost
         _state = next;
         _log("settings: reloaded");
         LogSettings(loaded);
+        ShowLayout();
         if (changed)
         {
             // 열려 있는 전체 화면 창은 닫지 않고 바탕의 불투명도와 프레임 상한을 다시 적용한다. 색 기준은 다음에 그릴 때 반영된다.
