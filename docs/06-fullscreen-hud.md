@@ -285,6 +285,8 @@ flowchart LR
 
 작업 8~11은 창이라서 단위 테스트가 없다. 작업 12의 `check --fullscreen`이 처음으로 창을 띄워 본다. PR의 제목은 `feat(app): add the full-screen HUD`다.
 
+작업 12 뒤에 트레이에서 오버레이의 형식을 바꾸는 메뉴를 같은 브랜치에 더했다(사용자 결정, 2026-12-17). 설계와 작업은 [05](05-app-overlay.md) 16절에 있고, PC 확인은 10.3절에서 함께 한다.
+
 ## 10. PC 확인 절차 (PC의 Claude 세션)
 
 이 절은 Windows PC에서 연 Claude 세션이 실행한다. 할 일은 빌드하고, 앱을 다시 설치하고, `check`를 돌리고, 사용자가 눈으로 본 결과를 받아 적고, 결과 파일을 커밋하는 것이다.
@@ -341,6 +343,7 @@ Get-Content $full, $overlay
 | `hotkeyTaken` | 사용자가 `hotkey`를 `Win+E`로 바꿔 저장한다. 그다음 되돌린다 | 트레이 알림이 뜨고 `Win+E`는 탐색기를 연다. 트레이 메뉴로는 열리고, `CONTROLS`의 단축키 줄이 흐려져 있다 |
 | `settingsBrokenAtStart` | HUD를 멈추고, 사용자가 설정 파일의 괄호 하나를 지운 뒤 HUD를 띄운다. 그다음 되돌린다 | 기본값으로 뜨고 경고 한 줄이 보인다(개요 8절) |
 | `scaleChange` | 배율을 125%로 바꾸고 연다. 100%로 되돌린다 | 배치와 크기가 같고 글자가 뭉개지지 않는다 |
+| `layoutFromTray` | 트레이 메뉴의 "오버레이 형식"에서 "길게"를 고른다. 다시 "짧게"를 고른다([05](05-app-overlay.md) 16절) | 다시 시작하지 않아도 띠가 바로 바뀌고 체크가 따라 옮겨 간다. 사용자가 설정 파일을 열어 보면 `overlay.layout`만 바뀌어 있고 다른 값은 그대로다 |
 
 끝나면 결과 파일을 커밋하고 푸시한다(`docs(experiments): record full-screen check results`).
 
