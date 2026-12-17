@@ -78,6 +78,24 @@ internal sealed class FullscreenWindow : Window
     /// <summary>마지막으로 연 뒤로 그린 프레임의 통계.</summary>
     public FrameSummary Frames => _stats.Summarize();
 
+    /// <summary>지금의 창. check 명령이 본다. 창이 한 번도 뜨지 않았으면 null이다.</summary>
+    public FullscreenWindowLook? Look()
+    {
+        if (_handle == IntPtr.Zero
+            || User32.PrimaryMonitor() is not { } monitor
+            || User32.WindowRect(_handle) is not { } window)
+        {
+            return null;
+        }
+
+        return new FullscreenWindowLook(
+            User32.IsVisible(_handle),
+            window,
+            monitor,
+            (User32.ExStyle(_handle) & User32.ExTopmost) != 0,
+            User32.IsForeground(_handle));
+    }
+
     /// <summary>설정이 바뀌었다. 바탕의 불투명도와 프레임 상한을 다시 적용한다.</summary>
     public void Apply(FullscreenSettings settings)
     {

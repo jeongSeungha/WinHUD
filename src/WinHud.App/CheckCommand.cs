@@ -1,9 +1,7 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using WinHud.Core.Display;
 using WinHud.Core.Metrics;
 using WinHud.Core.Settings;
-using WinHud.Sources.Windows;
 
 namespace WinHud.App;
 
@@ -71,9 +69,9 @@ internal static class CheckCommand
             host.Store.TryGetLastOk(MetricKeys.Agenda, out var agenda) && agenda.Value is { } items ? items.Count : null,
             "0");
 
-        report.Add("cpu.measuredSeconds", probe.MeasuredSeconds, "0.0");
-        report.Add("cpu.appPercent", probe.AppPercent, "0.00");
-        report.Add("cpu.helperPercent", probe.HelperPercent, "0.00");
+        report.Add("cpu.measuredSeconds", probe.Cpu.MeasuredSeconds, "0.0");
+        report.Add("cpu.appPercent", probe.Cpu.AppPercent, "0.00");
+        report.Add("cpu.helperPercent", probe.Cpu.HelperPercent, "0.00");
         report.Add("cpu.totalPercent", seen.CpuPercent, "0.00");
         foreach (var problem in problems)
         {
@@ -106,7 +104,6 @@ internal static class CheckCommand
         private long _missingStyles;
         private int _misplacedLooks;
         private int _outsideLooks;
-        private CpuMark? _cpuStart;
         private IReadOnlyList<string> _missingValues = Array.Empty<string>();
         private IReadOnlyList<string> _unexpectedReadings = Array.Empty<string>();
 
@@ -123,11 +120,7 @@ internal static class CheckCommand
 
         public WindowLook? LastWindow { get; private set; }
 
-        public double? MeasuredSeconds { get; private set; }
-
-        public double? AppPercent { get; private set; }
-
-        public double? HelperPercent { get; private set; }
+        public CpuMeter Cpu { get; } = new();
 
         public void Look()
         {
@@ -156,9 +149,9 @@ internal static class CheckCommand
             }
 
             var elapsed = _clock.Elapsed;
-            if (_cpuStart is null && elapsed >= CpuWarmup)
+            if (!Cpu.IsStarted && elapsed >= CpuWarmup)
             {
-                _cpuStart = Mark(hud);
+                Cpu.Start(hud);
             }
 
             if (elapsed >= _duration)
@@ -169,10 +162,8 @@ internal static class CheckCommand
 
         public OverlayObservation Observation()
         {
-            // 일정 수집기는 일정 주소가 있을 때만 있다.
-            var expected = HudPipeline.OverlaySources
-                .Where(name => name != MetricKeys.Agenda.Name || Last?.AgendaConfigured == true)
-                .ToList();
+            // 일정 수집기는 일정 주소가 있을 때만 있다. 날씨는 오버레이에 없다.
+            var expected = FullscreenChecks.Expected(CollectMode.Overlay, Last?.AgendaConfigured == true, weatherConfigured: false);
 
             return new OverlayObservation(
                 _looks,
@@ -184,26 +175,13 @@ internal static class CheckCommand
                 expected,
                 _unexpectedReadings,
                 _missingValues,
-                AppPercent + HelperPercent);
+                Cpu.TotalPercent);
         }
 
         private void Finish(HudLook hud)
         {
             Finished = true;
-            if (_cpuStart is { } start)
-            {
-                var end = Mark(hud);
-                var seconds = (end.Wall - start.Wall).TotalSeconds;
-                var all = seconds * Environment.ProcessorCount;
-                MeasuredSeconds = seconds;
-                AppPercent = (end.App - start.App).TotalSeconds / all * 100.0;
-
-                // 재는 동안 도우미가 바뀌었으면(다시 시작했으면) 도우미의 사용률은 알 수 없다.
-                if (start.HelperId is { } id && end.HelperId == id && start.Helper is { } before && end.Helper is { } after)
-                {
-                    HelperPercent = (after - before).TotalSeconds / all * 100.0;
-                }
-            }
+            Cpu.Stop(hud);
 
             var store = _host.Store;
             var missing = new List<string>();
@@ -251,26 +229,5 @@ internal static class CheckCommand
                 missing.Add(name);
             }
         }
-
-        private CpuMark Mark(HudLook hud)
-        {
-            using var self = Process.GetCurrentProcess();
-            TimeSpan? helper = null;
-            if (hud.SensorsConnected && hud.SensorServerProcessId is { } id)
-            {
-                try
-                {
-                    helper = PipeServerProcess.CpuTime(id);
-                }
-                catch (Win32Exception)
-                {
-                    // 도우미가 이미 끝났다.
-                }
-            }
-
-            return new CpuMark(_clock.Elapsed, self.TotalProcessorTime, helper is null ? null : hud.SensorServerProcessId, helper);
-        }
-
-        private sealed record CpuMark(TimeSpan Wall, TimeSpan App, int? HelperId, TimeSpan? Helper);
     }
 }

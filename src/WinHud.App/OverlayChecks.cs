@@ -143,6 +143,7 @@ internal static class OverlayChecks
 
     public static string Join(IEnumerable<string> names) => string.Join(", ", names);
 
-    private static bool SameSet(IEnumerable<string> first, IEnumerable<string> second) =>
+    /// <summary>순서와 관계없이 같은 이름들인지.</summary>
+    public static bool SameSet(IEnumerable<string> first, IEnumerable<string> second) =>
         first.Order(StringComparer.Ordinal).SequenceEqual(second.Order(StringComparer.Ordinal), StringComparer.Ordinal);
 }

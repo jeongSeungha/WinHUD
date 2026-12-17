@@ -86,6 +86,24 @@ internal sealed class HudHost
         _pipeline?.SensorServerProcessId,
         _agendaConfigured);
 
+    /// <summary>전체 화면 HUD의 지금 상태. 화면 스레드에서 부른다.</summary>
+    public FullscreenLook LookFullscreen() => new(
+        _fullscreenOpen,
+        _fullscreen?.Look(),
+        _hotkeyRegistered,
+        _weatherConfigured,
+        _state.Settings.Fullscreen.MaxFps,
+        _fullscreen?.Frames);
+
+    /// <summary>
+    /// 전체 화면 HUD를 열거나 닫는다. 단축키를 눌렀을 때와 같은 경로를 화면 스레드의 일로 넘긴다. check 명령이 쓴다.
+    /// </summary>
+    public void RequestFullscreen(bool open)
+    {
+        Action action = open ? OpenFullscreen : CloseFullscreen;
+        _app.Dispatcher.InvokeAsync(action);
+    }
+
     /// <summary>HUD를 띄우고 끝날 때까지 돌린다. exitRequested가 켜지면 끝낸다.</summary>
     public ExitCode Run(WaitHandle exitRequested)
     {
