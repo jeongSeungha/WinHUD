@@ -18,6 +18,9 @@ internal static class User32
     /// <summary>포커스를 받지 않는다.</summary>
     public const long ExNoActivate = 0x08000000;
 
+    /// <summary>등록한 단축키를 눌렀을 때 창이 받는 메시지(WM_HOTKEY).</summary>
+    public const int HotkeyMessage = 0x0312;
+
     private const int ExStyleIndex = -20;
     private const uint NoSize = 0x0001;
     private const uint NoMove = 0x0002;
@@ -26,6 +29,7 @@ internal static class User32
     private const uint DefaultToNearest = 2;
     private const int RemoteSessionMetric = 0x1000;
     private const int MaxClassName = 256;
+    private const uint HotkeyNoRepeat = 0x4000;
 
     private static readonly IntPtr Topmost = new(-1);
 
@@ -93,6 +97,15 @@ internal static class User32
             processId == (uint)Environment.ProcessId);
     }
 
+    /// <summary>
+    /// 단축키를 창에 등록한다. modifiers는 Alt 1, Ctrl 2, Shift 4, Win 8을 더한 값이다. 누르고 있는 동안 되풀이되지 않는다.
+    /// 다른 프로그램이 같은 단축키를 쓰고 있으면 false다.
+    /// </summary>
+    public static bool AddHotkey(IntPtr window, int id, uint modifiers, uint virtualKey) =>
+        RegisterHotKey(window, id, modifiers | HotkeyNoRepeat, virtualKey);
+
+    public static void RemoveHotkey(IntPtr window, int id) => UnregisterHotKey(window, id);
+
     /// <summary>비트맵에서 만든 아이콘 핸들을 지운다.</summary>
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -142,6 +155,14 @@ internal static class User32
 
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int index);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint virtualKey);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnregisterHotKey(IntPtr window, int id);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativePoint

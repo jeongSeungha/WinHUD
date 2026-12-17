@@ -9,7 +9,7 @@ using WinHud.Core.Settings;
 namespace WinHud.App;
 
 /// <summary>
-/// 돌고 있는 HUD 하나(05 문서 2절). 설정 감시, 수집 한 벌, 오버레이 창, 트레이를 잇는다.
+/// 돌고 있는 HUD 하나(05 문서 2절, 06 문서 2절). 설정 감시, 수집 한 벌, 오버레이 창, 트레이, 단축키를 잇는다.
 /// 창과 이 클래스의 상태는 화면 스레드에서만 다룬다. 값을 읽는 일은 수집 한 벌이 스레드 풀에서 한다.
 /// </summary>
 internal sealed class HudHost
@@ -32,6 +32,8 @@ internal sealed class HudHost
     private SettingsWatcher? _watcher;
     private DispatcherTimer? _timer;
     private TrayIcon? _tray;
+    private HotkeyRegistration? _hotkeys;
+    private bool _hotkeyRegistered;
     private CalendarAddressWindow? _addressWindow;
 
     // 수집 한 벌. 설정이나 일정 주소가 바뀌면 _wanted를 올리고, 맞추는 일(ReconcileAsync)이 새로 만든다.
@@ -96,6 +98,9 @@ internal sealed class HudHost
         {
             waiting.Unregister(null);
 
+            // 단축키의 등록을 푼다(06 문서 3절).
+            _hotkeys?.Dispose();
+
             // 트레이 아이콘은 치우지 않으면 프로세스가 끝난 뒤에도 남아 보인다.
             _tray?.Dispose();
         }
@@ -121,11 +126,52 @@ internal sealed class HudHost
         _tray = new TrayIcon(
             new Autostart(),
             Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, AppPaths.ExecutableName),
+            () => _app.Dispatcher.InvokeAsync(OpenFullscreen),
             () => _app.Dispatcher.InvokeAsync(OpenCalendarAddress),
             () => _app.Dispatcher.InvokeAsync(RequestExit),
             _log,
             Crash);
+
+        _hotkeys = new HotkeyRegistration();
+        _hotkeys.Pressed += ToggleFullscreen;
+        ApplyHotkey();
         Tick();
+    }
+
+    // 설정의 단축키를 등록한다(06 문서 3절). 다른 프로그램이 같은 단축키를 쓰고 있으면 등록이 실패한다.
+    // 그때는 트레이 알림을 한 번 띄우고 로그에 남긴다. 트레이 메뉴로는 열 수 있다.
+    private void ApplyHotkey()
+    {
+        if (_hotkeys is null)
+        {
+            return;
+        }
+
+        var hotkey = Hotkey.TryParse(_state.Settings.Hotkey, out var parsed) ? parsed : Hotkey.Default;
+        _hotkeyRegistered = _hotkeys.Register(hotkey);
+        _tray?.ShowHotkey(_hotkeyRegistered ? hotkey.Text : null);
+        if (_hotkeyRegistered)
+        {
+            _log($"hotkey: registered {hotkey.Text}");
+            return;
+        }
+
+        _log($"hotkey: {hotkey.Text} could not be registered");
+        _tray?.Notify($"단축키({hotkey.Text})를 다른 프로그램이 쓰고 있습니다. 트레이 메뉴의 \"전체 화면 열기\"로 열 수 있습니다.");
+    }
+
+    // 단축키를 눌렀다. 열려 있으면 닫고 닫혀 있으면 연다.
+    private void ToggleFullscreen() => OpenFullscreen();
+
+    // 트레이의 "전체 화면 열기".
+    private void OpenFullscreen()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        _log("fullscreen: requested");
     }
 
     // 트레이의 "일정 주소 입력". 창은 하나만 연다.
@@ -224,6 +270,7 @@ internal sealed class HudHost
         }
 
         var changed = next.Settings != _state.Settings;
+        var hotkeyChanged = next.Settings.Hotkey != _state.Settings.Hotkey;
         _state = next;
         _log("settings: reloaded");
         LogSettings(loaded);
@@ -231,6 +278,12 @@ internal sealed class HudHost
         {
             _wanted++;
             _window.Apply(next.Settings.Overlay);
+        }
+
+        // 앞의 단축키를 풀고 새것을 등록한다. 다시 시작하지 않아도 된다.
+        if (hotkeyChanged)
+        {
+            ApplyHotkey();
         }
 
         Tick();

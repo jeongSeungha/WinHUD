@@ -7,12 +7,13 @@ using System.Windows.Forms;
 namespace WinHud.App;
 
 /// <summary>
-/// 트레이 아이콘과 메뉴(05 문서 7절). WPF에는 트레이 아이콘이 없어서 Windows Forms의 것을 쓴다.
+/// 트레이 아이콘과 메뉴(05 문서 7절, 06 문서 3절). WPF에는 트레이 아이콘이 없어서 Windows Forms의 것을 쓴다.
 /// 아이콘은 그림 파일을 두지 않고 작은 고리 모양으로 그린다.
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
     private const int IconSize = 32;
+    private const int NoticeMilliseconds = 5000;
 
     private readonly Autostart _autostart;
     private readonly string _executablePath;
@@ -20,6 +21,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly Action<Exception> _failed;
     private readonly Icon _image = DrawRing();
     private readonly ContextMenuStrip _menu = new();
+    private readonly ToolStripMenuItem _openFullscreen;
     private readonly NotifyIcon _icon;
 
     /// <summary>
@@ -28,6 +30,7 @@ internal sealed class TrayIcon : IDisposable
     public TrayIcon(
         Autostart autostart,
         string executablePath,
+        Action openFullscreen,
         Action openCalendarAddress,
         Action exit,
         Action<string> log,
@@ -40,6 +43,8 @@ internal sealed class TrayIcon : IDisposable
 
         var startAtLogon = new ToolStripMenuItem("로그온 때 시작");
         startAtLogon.Click += (_, _) => ToggleAutostart();
+        _openFullscreen = new ToolStripMenuItem("전체 화면 열기", null, (_, _) => openFullscreen());
+        _menu.Items.Add(_openFullscreen);
         _menu.Items.Add(new ToolStripMenuItem("일정 주소 입력…", null, (_, _) => openCalendarAddress()));
         _menu.Items.Add(startAtLogon);
         _menu.Items.Add(new ToolStripMenuItem("종료", null, (_, _) => exit()));
@@ -58,6 +63,12 @@ internal sealed class TrayIcon : IDisposable
             Visible = true,
         };
     }
+
+    /// <summary>"전체 화면 열기" 옆에 단축키를 적는다. 등록하지 못했으면 null을 주어 지운다.</summary>
+    public void ShowHotkey(string? hotkey) => _openFullscreen.ShortcutKeyDisplayString = hotkey;
+
+    /// <summary>트레이 알림을 한 번 띄운다.</summary>
+    public void Notify(string text) => _icon.ShowBalloonTip(NoticeMilliseconds, "WinHUD", text, ToolTipIcon.Warning);
 
     public void Dispose()
     {
