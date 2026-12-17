@@ -35,8 +35,17 @@ public sealed record ActiveWindow(string Title, string ProcessName)
     public static ActiveWindow None { get; } = new("", "");
 }
 
-/// <summary>재생 중이거나 멈춰 둔 미디어.</summary>
-public sealed record MediaInfo(string Title, string Artist, bool IsPlaying)
+/// <summary>
+/// 미디어의 재생 위치(06 문서 4절). Position과 Duration은 곡의 처음부터 잰 것이다.
+/// UpdatedAt은 재생하는 프로그램이 이 위치를 알려 준 시각이고, Rate는 재생 속도(보통 1)다.
+/// </summary>
+public sealed record MediaTimeline(TimeSpan Position, TimeSpan Duration, DateTimeOffset UpdatedAt, double Rate);
+
+/// <summary>
+/// 재생 중이거나 멈춰 둔 미디어. Timeline은 프로그램이 전체 길이를 알려 주지 않으면 null이다.
+/// Artwork는 앨범 그림 파일의 내용이고 없으면 null이다. 곡이 같은 동안에는 같은 배열이라, 값이 같은지는 배열의 참조로 본다.
+/// </summary>
+public sealed record MediaInfo(string Title, string Artist, bool IsPlaying, MediaTimeline? Timeline = null, byte[]? Artwork = null)
 {
     public static MediaInfo None { get; } = new("", "", false);
 }

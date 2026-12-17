@@ -35,4 +35,7 @@ public static class MetricKeys
 
     /// <summary>오늘 일정. 종일 일정이 먼저, 그다음 시작 시각 순이다. 일정 주소에서 받는다.</summary>
     public static readonly MetricKey<IReadOnlyList<AgendaItem>> Agenda = new("agenda");
+
+    /// <summary>현재 날씨와 6시간 예보. 설정에 좌표가 있을 때만 받는다.</summary>
+    public static readonly MetricKey<WeatherReport> Weather = new("weather");
 }

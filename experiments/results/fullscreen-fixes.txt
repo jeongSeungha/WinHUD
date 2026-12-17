@@ -1,0 +1,40 @@
+experiment: fullscreen
+time: 2026-12-17T23:11:27+09:00
+seconds: 30
+smoke: no
+remoteSession: no
+os: Microsoft Windows NT 10.0.26300.0
+opened: yes
+closedEarly: no
+looks: 32
+window.rect: 0,0,2560,1440
+window.monitor: 0,0,2560,1440
+window.misplacedLooks: 0
+window.topmost: yes
+window.foreground: yes
+overlay.shownLooks: 0
+overlay.backSeconds: 0.0
+subscribed: cpu.total, memory, gpu, network, activeWindow, agenda, cpu.cores, disks, ping, processes, media, weather
+expected: cpu.total, memory, gpu, network, activeWindow, agenda, cpu.cores, disks, ping, processes, media, weather
+sources.wrongLooks: 0
+sources.backSeconds: 0.0
+missingValues: none
+sensors.connected: yes
+sensors.fans: 2
+weather.configured: yes
+media.present: yes
+hotkey.registered: yes
+frames.maxFps: none
+frames.targetFps: 60
+frames.count: 4317
+frames.seconds: 27.9
+frames.averageFps: 154.5
+frames.maxIntervalMs: 29.3
+frames.slowPercent: 0.05
+cpu.measuredSeconds: 27.0
+cpu.appPercent: 4.27
+cpu.helperPercent: 0.08
+cpu.totalPercent: 4.35
+verdict: PASS
+manual.valuesMatch: ok
+manual.mediaPanel: ok

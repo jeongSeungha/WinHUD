@@ -82,7 +82,8 @@ Windows PC에서 작업할 때는 빌드와 테스트를 PC에서 직접 돌린�
 | `overlay.layout` | `compact` | 오버레이 형식(`compact`, `tall`). 계획 5에서 더함([05](05-app-overlay.md) 14절) |
 | `overlay.opacity` | `0.6` | 오버레이 바탕의 불투명도(0~1). 낮을수록 뒤가 더 비친다 |
 | `overlay.hideOnFullscreenApp` | `true` | 다른 앱이 전체 화면일 때 숨김 |
-| `fullscreen.opacity` | `0.75` | 전체 화면 HUD 바탕의 불투명도(0~1) |
+| `fullscreen.opacity` | `0.75` | 전체 화면 HUD 바탕의 불투명도(0~1). 계획 6에서 기본값을 `0.3`으로 낮춘다([06](06-fullscreen-hud.md) 5절) |
+| `fullscreen.maxFps` | 없음 | 전체 화면 HUD가 1초에 그리는 횟수의 상한(15~240). 적지 않으면 상한이 없다. 계획 6에서 더했다([06](06-fullscreen-hud.md) 6절, 13절) |
 | `hotkey` | `Ctrl+Alt+H` | 전체 화면 HUD 여닫기 |
 | `thresholds.warn` | `80` | 주황으로 바뀌는 사용률(%) |
 | `thresholds.critical` | `95` | 빨강으로 바뀌는 사용률(%) |
@@ -99,7 +100,7 @@ Windows PC에서 작업할 때는 빌드와 테스트를 PC에서 직접 돌린�
 | `thresholds.warn`이 `thresholds.critical`보다 작지 않다 | 둘 다 기본값 |
 | 날씨 좌표가 하나만 있거나 범위를 벗어났다 | 좌표 없음 |
 
-단축키 문자열이 어떤 키인지 해석하는 것은 계획 6에서 한다. 여기서는 비어 있지 않은지만 본다.
+단축키 문자열이 어떤 키인지 해석하는 것은 계획 6에서 더한다([06](06-fullscreen-hud.md) 3절). 그 전까지는 비어 있지 않은지만 본다.
 
 ## 8. 날씨와 일정
 

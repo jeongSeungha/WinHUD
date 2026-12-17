@@ -20,9 +20,11 @@ public class MetricKeysTests
             MetricKeys.ActiveWindow.Name,
             MetricKeys.Media.Name,
             MetricKeys.Sensors.Name,
+            MetricKeys.Agenda.Name,
+            MetricKeys.Weather.Name,
         };
 
-        Assert.Equal(11, names.Distinct().Count());
+        Assert.Equal(13, names.Distinct().Count());
     }
 
     [Fact]

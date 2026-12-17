@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using WinHud.Core.Metrics;
 
 namespace WinHud.Sources.Windows;
@@ -14,37 +12,16 @@ public sealed class ProcessSource : MetricSource<IReadOnlyList<ProcessUsage>>
         : base(MetricKeys.Processes, TimeSpan.FromSeconds(2), store, time)
     {
         _time = time;
-        _samples = new SamplePair<ProcessSnapshot>(() => Capture(time), time);
+        var list = new SystemProcessList();
+        _samples = new SamplePair<ProcessSnapshot>(() => Capture(list, time), time);
     }
 
-    /// <summary>지금 떠 있는 프로세스의 누적 CPU 시간을 읽는다. 읽을 수 없는 프로세스는 건너뛴다.</summary>
-    internal static ProcessSnapshot Capture(TimeProvider time)
-    {
-        var items = new List<ProcessSample>();
-        foreach (var process in Process.GetProcesses())
-        {
-            using (process)
-            {
-                try
-                {
-                    items.Add(new ProcessSample(process.Id, process.ProcessName, process.TotalProcessorTime));
-                }
-                catch (Win32Exception)
-                {
-                    // 접근이 거부된 프로세스(시스템 프로세스 등).
-                }
-                catch (InvalidOperationException)
-                {
-                    // 목록을 받은 뒤에 끝난 프로세스.
-                }
-                catch (NotSupportedException)
-                {
-                }
-            }
-        }
-
-        return new ProcessSnapshot(time.GetTimestamp(), items);
-    }
+    /// <summary>
+    /// 지금 떠 있는 프로세스의 누적 CPU 시간을 Windows의 전체 프로세스 목록에서 읽는다.
+    /// 프로세스를 열지 않으므로 권한 때문에 빠지는 프로세스가 없다.
+    /// </summary>
+    internal static ProcessSnapshot Capture(SystemProcessList list, TimeProvider time) =>
+        new(time.GetTimestamp(), list.Read());
 
     protected override async Task<IReadOnlyList<ProcessUsage>> ReadAsync(CancellationToken cancellationToken)
     {
