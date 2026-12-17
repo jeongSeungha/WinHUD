@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using WinHud.Core.Display;
 
 namespace WinHud.App;
@@ -8,6 +9,7 @@ namespace WinHud.App;
 /// <summary>
 /// 전체 화면 HUD의 내용(06 문서 5절). 기준 배치 2560×1440의 단위로 짠 판이고, 창이 화면 크기에 맞춰 줄이거나 늘린다.
 /// 무엇을 쓸지는 FullscreenPresenter가 정한다. 여기서는 그리기만 하고, 앞에 그린 것과 달라진 부분만 바꾼다.
+/// 움직이는 것(등장 효과, 장식용 고리, 값의 변화)은 프레임마다 Frame이 그 시각의 모습으로 옮긴다(06 문서 6절).
 /// </summary>
 internal sealed class FullscreenScene : Canvas
 {
@@ -22,6 +24,9 @@ internal sealed class FullscreenScene : Canvas
     private const double ColumnTop = 44;
     private const double ColumnGap = 20;
     private const double ColumnBottom = ScreenFit.ReferenceHeight - ScreenFit.BottomGap;
+
+    /// <summary>장식용 고리가 한 바퀴 도는 시간(초).</summary>
+    private const double OrbitSeconds = 30;
 
     private readonly CoreGauge _core = new();
     private readonly HudText _title = new(Theme.Mono, 34, Theme.Value, 10, outlined: true);
@@ -44,7 +49,14 @@ internal sealed class FullscreenScene : Canvas
     private readonly ProcessesBox _processes = new();
     private readonly ControlsBox _controls = new();
     private readonly List<HudPanel> _panels = new();
+    private readonly StackPanel _titleBlock = new() { Width = TitleWidth };
+    private readonly TranslateTransform _scanMove = new();
+    private readonly Rectangle _scan;
     private FullscreenView? _shown;
+
+    // 등장 효과가 도는 중인지와 시작한 프레임의 시각. 시작 시각은 연 뒤의 첫 프레임에서 정한다.
+    private bool _entering;
+    private TimeSpan? _entranceStart;
 
     public FullscreenScene()
     {
@@ -54,7 +66,7 @@ internal sealed class FullscreenScene : Canvas
 
         Children.Add(new Chrome { Width = Width, Height = Height });
 
-        var title = new StackPanel { Width = TitleWidth };
+        var title = _titleBlock;
         var status = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -93,6 +105,80 @@ internal sealed class FullscreenScene : Canvas
             (_activeWindow, 128),
             (_processes, 290),
             (_controls, 0));
+
+        // 등장 효과의 스캔 라인. 평소에는 감춰 둔다.
+        _scan = new Rectangle
+        {
+            Width = Width,
+            Height = 3,
+            Fill = Theme.Line,
+            Opacity = 0.35,
+            RenderTransform = _scanMove,
+            Visibility = Visibility.Collapsed,
+        };
+        Children.Add(_scan);
+    }
+
+    /// <summary>
+    /// 창을 열 때 부른다. 등장 효과의 처음 모습(테두리와 내용이 아직 없는 모습)으로 돌려 놓는다.
+    /// 효과는 다음 프레임부터 돈다.
+    /// </summary>
+    public void BeginEntrance()
+    {
+        _entering = true;
+        _entranceStart = null;
+        ShowEntrance(TimeSpan.Zero);
+    }
+
+    /// <summary>움직이는 것을 now의 모습으로 옮긴다. now는 프레임의 시각이고, 그리는 프레임마다 부른다.</summary>
+    public void Frame(TimeSpan now)
+    {
+        // 장식용 고리는 30초에 한 바퀴 돈다. 열려 있는 동안 계속 움직이는 것은 이것 하나다.
+        _core.Turn(now.TotalSeconds % OrbitSeconds / OrbitSeconds * 360);
+        _core.Frame(now);
+        foreach (var panel in _panels)
+        {
+            panel.Frame(now);
+        }
+
+        if (!_entering)
+        {
+            return;
+        }
+
+        _entranceStart ??= now;
+        var elapsed = now - _entranceStart.Value;
+        ShowEntrance(elapsed);
+        _entering = !Entrance.IsDone(elapsed);
+    }
+
+    // 등장 효과: 패널의 테두리와 지시선이 그려지고, 그 끝에 내용이 나타나고, 스캔 라인이 위에서 아래로 한 번 지나간다.
+    private void ShowEntrance(TimeSpan elapsed)
+    {
+        var outline = Entrance.OutlineProgress(elapsed);
+        var content = Entrance.ContentOpacity(elapsed);
+        foreach (var panel in _panels)
+        {
+            panel.SetEntrance(outline, content);
+        }
+
+        _lines.Progress = outline;
+        _core.Opacity = outline;
+        _titleBlock.Opacity = content;
+        foreach (var callout in new[] { _cpu, _gpu, _memory, _link })
+        {
+            callout.Opacity = content;
+        }
+
+        if (Entrance.ScanPosition(elapsed) is { } position)
+        {
+            _scanMove.Y = position * Height;
+            _scan.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _scan.Visibility = Visibility.Collapsed;
+        }
     }
 
     /// <summary>view를 그린다. at을 주면 링이 그 시각부터 새 값으로 움직이고, 안 주면 바로 바뀐다.</summary>

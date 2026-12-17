@@ -210,6 +210,7 @@ internal sealed class HudHost
         {
             window = new FullscreenWindow(_state.Settings.Fullscreen);
             window.CloseRequested += CloseFullscreen;
+            window.SecondChanged += OnFullscreenSecond;
             _fullscreen = window;
         }
 
@@ -228,6 +229,16 @@ internal sealed class HudHost
 
         _firstValues.Stop();
         _firstValues.Start();
+    }
+
+    // 초가 바뀌었다. 시계와 미디어의 진행 막대가 초에 맞춰 바뀌도록 그때 다시 그린다(06 문서 6절).
+    // 읽는 항목과 최근 기록은 1초마다의 확인(Refresh)이 맡는다.
+    private void OnFullscreenSecond()
+    {
+        if (_fullscreenOpen && !_closing && _fullscreen is { } window)
+        {
+            window.Draw(BuildFullscreen(_time.GetLocalNow()));
+        }
     }
 
     private void OnFirstValues(object? sender, EventArgs e)
@@ -377,7 +388,7 @@ internal sealed class HudHost
         LogSettings(loaded);
         if (changed)
         {
-            // 열려 있는 전체 화면 창은 닫지 않고 바탕의 불투명도만 다시 적용한다. 색 기준은 다음에 그릴 때 반영된다.
+            // 열려 있는 전체 화면 창은 닫지 않고 바탕의 불투명도와 프레임 상한을 다시 적용한다. 색 기준은 다음에 그릴 때 반영된다.
             _wanted++;
             _window.Apply(next.Settings.Overlay);
             _fullscreen?.Apply(next.Settings.Fullscreen);
