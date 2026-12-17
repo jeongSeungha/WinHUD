@@ -1,5 +1,5 @@
 experiment: overlay
-time: 2026-12-17T20:47:23+09:00
+time: 2026-12-17T22:03:00+09:00
 seconds: 60
 smoke: no
 remoteSession: no
@@ -26,7 +26,7 @@ sensors.connected: yes
 agenda.configured: yes
 agenda.items: 0
 cpu.measuredSeconds: 55.0
-cpu.appPercent: 0.14
-cpu.helperPercent: 0.11
-cpu.totalPercent: 0.25
+cpu.appPercent: 0.15
+cpu.helperPercent: 0.09
+cpu.totalPercent: 0.24
 verdict: PASS
