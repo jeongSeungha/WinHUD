@@ -158,12 +158,47 @@ public class FramePacingTests
         Assert.Equal(1, new FramePacer(cap).MaxFps);
     }
 
+    [Fact]
+    public void Without_a_cap_every_turn_is_drawn()
+    {
+        // 차례가 고르지 않게 와도 하나도 건너뛰지 않는다(06 문서 13절).
+        var pacer = new FramePacer(null);
+        var frames = Run(pacer, 240, seconds: 20, jitterMs: tick => tick % 3 == 0 ? 1.5 : 0);
+
+        Assert.Null(pacer.MaxFps);
+        Assert.Equal(TimeSpan.Zero, pacer.Interval);
+        Assert.Equal(4801, frames.Count);
+    }
+
+    [Fact]
+    public void Without_a_cap_the_same_turn_reported_twice_is_drawn_once()
+    {
+        var pacer = new FramePacer(null);
+
+        Assert.True(pacer.ShouldRender(Ms(100)));
+        Assert.False(pacer.ShouldRender(Ms(100)));
+        Assert.False(pacer.ShouldRender(Ms(99)));
+        Assert.True(pacer.ShouldRender(Ms(100.1)));
+    }
+
+    [Fact]
+    public void Without_a_cap_the_first_turn_after_a_reset_is_drawn()
+    {
+        var pacer = new FramePacer(null);
+        pacer.ShouldRender(Ms(100));
+
+        pacer.Reset();
+
+        Assert.True(pacer.ShouldRender(Ms(50)));
+    }
+
     [Theory]
     [InlineData(60, 60)]
     [InlineData(240, 60)]
     [InlineData(30, 30)]
     [InlineData(15, 15)]
-    public void The_goal_is_sixty_or_the_cap_if_that_is_lower(int cap, int expected)
+    [InlineData(null, 60)]
+    public void The_goal_is_sixty_or_the_cap_if_that_is_lower(int? cap, int expected)
     {
         Assert.Equal(expected, FrameStats.TargetFor(cap));
     }

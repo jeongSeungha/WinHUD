@@ -9,7 +9,7 @@ public class SettingsLoaderTests
     {
         var expected = new HudSettings(
             new OverlaySettings(OverlayEdge.Right, 120, 0.6, true, 12, OverlayLayout.Compact),
-            new FullscreenSettings(0.3, 60),
+            new FullscreenSettings(0.3, null),
             "Ctrl+Alt+H",
             new ThresholdSettings(80, 95),
             null,
@@ -137,6 +137,19 @@ public class SettingsLoaderTests
 
         Assert.Equal(maxFps, result.Settings.Fullscreen.MaxFps);
         Assert.Equal(0.3, result.Settings.Fullscreen.Opacity);
+        Assert.Empty(result.InvalidKeys);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{ "fullscreen": {} }""")]
+    [InlineData("""{ "fullscreen": { "opacity": 0.5 } }""")]
+    [InlineData("""{ "fullscreen": { "maxFps": null } }""")]
+    public void The_frame_cap_is_off_unless_it_is_set(string json)
+    {
+        var result = SettingsLoader.Parse(json);
+
+        Assert.Null(result.Settings.Fullscreen.MaxFps);
         Assert.Empty(result.InvalidKeys);
     }
 
