@@ -32,7 +32,7 @@ public static class OverlayPresenter
             DisplayFormat.Date(now),
             Gauge(Pick(cpu, percent => percent), Temperature(sensors, panel => panel.CpuTemperature), options.Thresholds),
             Gauge(Pick(gpu, usage => usage.UsagePercent), Temperature(sensors, panel => panel.GpuTemperature), options.Thresholds),
-            Gauge(Pick(memory, usage => usage.UsedPercent), new Reading("", false), options.Thresholds),
+            Gauge(Pick(memory, usage => usage.UsedPercent), new ShownText("", false), options.Thresholds),
             Network(Latest(store, MetricKeys.Network, options, now)),
             Agenda(store, options, now),
             options.SettingsUnreadable ? SettingsWarning : null);
@@ -44,23 +44,32 @@ public static class OverlayPresenter
     /// </summary>
     public static TallView BuildTall(SnapshotStore store, MetricHistory history, OverlayOptions options, DateTimeOffset now, int agendaLines)
     {
-        var down = history.Values(HistorySeries.NetworkDown);
-        var up = history.Values(HistorySeries.NetworkUp);
-        var scale = down.Concat(up).Where(value => value.HasValue).Select(value => value!.Value).DefaultIfEmpty(0).Max();
-        scale = Math.Max(NetworkScaleFloor, scale);
+        var network = NetworkGraph(history);
 
         return new TallView(
             Build(store, options, now),
             Percent(history.Values(HistorySeries.Cpu)),
             Percent(history.Values(HistorySeries.Gpu)),
             Percent(history.Values(HistorySeries.Memory)),
-            Scaled(down, scale),
-            Scaled(up, scale),
-            DisplayFormat.Rate(scale),
+            network.Down,
+            network.Up,
+            network.Scale,
             AgendaLines(store, options, now, agendaLines));
     }
 
-    private static GraphLine Percent(IReadOnlyList<double?> values) => Scaled(values, 100);
+    /// <summary>
+    /// 네트워크 그래프의 두 선과, 세로축의 맨 위가 뜻하는 속도(05 문서 14.4절). 긴 형식과 전체 화면이 함께 쓴다.
+    /// </summary>
+    internal static (GraphLine Down, GraphLine Up, string Scale) NetworkGraph(MetricHistory history)
+    {
+        var down = history.Values(HistorySeries.NetworkDown);
+        var up = history.Values(HistorySeries.NetworkUp);
+        var scale = down.Concat(up).Where(value => value.HasValue).Select(value => value!.Value).DefaultIfEmpty(0).Max();
+        scale = Math.Max(NetworkScaleFloor, scale);
+        return (Scaled(down, scale), Scaled(up, scale), DisplayFormat.Rate(scale));
+    }
+
+    internal static GraphLine Percent(IReadOnlyList<double?> values) => Scaled(values, 100);
 
     private static GraphLine Scaled(IReadOnlyList<double?> values, double top) =>
         new(values.Select(value => value is { } v ? Math.Clamp(v / top, 0, 1) : (double?)null).ToArray());
@@ -103,24 +112,24 @@ public static class OverlayPresenter
             more = $"외 {remaining.Count - shown}개";
         }
 
-        var (receivedAt, dimmed) = AgendaState(store, options, lastOk.Time, now);
+        var (receivedAt, dimmed) = State(store, MetricKeys.Agenda, options, lastOk.Time, now);
         return new AgendaList(true, lines, more, receivedAt, dimmed);
     }
 
-    private static string EventLine(AgendaItem item, DateTimeOffset now) =>
+    internal static string EventLine(AgendaItem item, DateTimeOffset now) =>
         (DisplayFormat.Clock(item.Start.ToOffset(now.Offset)) + " " + OneLine(item.Title)).TrimEnd();
 
-    // 마지막 조회가 실패했으면 받은 시각을 붙이고 흐리게, 아니면 오래됐을 때만 흐리게(설계 7절).
-    private static (string? ReceivedAt, bool IsDimmed) AgendaState(SnapshotStore store, OverlayOptions options, DateTimeOffset received, DateTimeOffset now)
+    // 마지막 조회가 실패했으면 받은 시각을 붙이고 흐리게, 아니면 오래됐을 때만 흐리게(설계 7절). 일정과 날씨가 쓴다.
+    internal static (string? ReceivedAt, bool IsDimmed) State<T>(SnapshotStore store, MetricKey<T> key, OverlayOptions options, DateTimeOffset received, DateTimeOffset now)
     {
-        var failed = store.TryGetLatest(MetricKeys.Agenda, out var latest) && !latest.IsOk;
+        var failed = store.TryGetLatest(key, out var latest) && !latest.IsOk;
         return failed
             ? (DisplayFormat.Clock(received.ToOffset(now.Offset)) + ReceivedSuffix, true)
-            : (null, IsStale(options, MetricKeys.Agenda.Name, received, now));
+            : (null, IsStale(options, key.Name, received, now));
     }
 
     // 가장 최근 값이 정상일 때만 값이 있다. 실패와 미지원은 값이 없는 것으로 본다.
-    private static Shown<T> Latest<T>(SnapshotStore store, MetricKey<T> key, OverlayOptions options, DateTimeOffset now)
+    internal static Shown<T> Latest<T>(SnapshotStore store, MetricKey<T> key, OverlayOptions options, DateTimeOffset now)
     {
         if (!store.TryGetLatest(key, out var reading) || !reading.IsOk || reading.Value is null)
         {
@@ -133,7 +142,7 @@ public static class OverlayPresenter
     private static bool IsStale(OverlayOptions options, string name, DateTimeOffset readingTime, DateTimeOffset now) =>
         options.Intervals.TryGetValue(name, out var interval) && Freshness.IsStale(readingTime, interval, now);
 
-    private static Shown<double> Pick<T>(Shown<T> shown, Func<T, double> pick)
+    internal static Shown<double> Pick<T>(Shown<T> shown, Func<T, double> pick)
     {
         if (!shown.HasValue)
         {
@@ -144,7 +153,7 @@ public static class OverlayPresenter
         return double.IsNaN(value) ? new Shown<double>(false, 0, false) : new Shown<double>(true, value, shown.IsStale);
     }
 
-    private static GaugeRow Gauge(Shown<double> usage, Reading temperature, ThresholdSettings thresholds)
+    internal static GaugeRow Gauge(Shown<double> usage, ShownText temperature, ThresholdSettings thresholds)
     {
         if (!usage.HasValue)
         {
@@ -161,12 +170,12 @@ public static class OverlayPresenter
             temperature.IsStale);
     }
 
-    private static Reading Temperature(Shown<SensorPanel> sensors, Func<SensorPanel, double?> pick)
+    internal static ShownText Temperature(Shown<SensorPanel> sensors, Func<SensorPanel, double?> pick)
     {
         var value = sensors.HasValue ? pick(sensors.Value!) : null;
         return value is { } celsius
-            ? new Reading(DisplayFormat.Temperature(celsius), sensors.IsStale)
-            : new Reading(DisplayFormat.Missing, false);
+            ? new ShownText(DisplayFormat.Temperature(celsius), sensors.IsStale)
+            : new ShownText(DisplayFormat.Missing, false);
     }
 
     private static NetworkRow Network(Shown<NetworkState> network)
@@ -199,13 +208,15 @@ public static class OverlayPresenter
         var text = next is null ? NoAgenda : EventLine(next, now);
 
         // 설계 7절: 마지막 조회가 실패하면 마지막으로 받은 값을 유지하고 받은 시각을 함께 보인다.
-        var (receivedAt, dimmed) = AgendaState(store, options, lastOk.Time, now);
+        var (receivedAt, dimmed) = State(store, MetricKeys.Agenda, options, lastOk.Time, now);
         return new AgendaRow(true, text, receivedAt, dimmed);
     }
 
-    private static string OneLine(string text) => text.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
-
-    private readonly record struct Shown<T>(bool HasValue, T? Value, bool IsStale);
-
-    private readonly record struct Reading(string Text, bool IsStale);
+    internal static string OneLine(string text) => text.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
 }
+
+/// <summary>저장소에서 꺼낸 값 하나. 가장 최근 값이 정상일 때만 HasValue다. IsStale이면 화면에서 흐리게 보인다.</summary>
+internal readonly record struct Shown<T>(bool HasValue, T? Value, bool IsStale);
+
+/// <summary>화면에 쓸 글자 하나와, 그것을 흐리게 보일지.</summary>
+internal readonly record struct ShownText(string Text, bool IsStale);
