@@ -82,7 +82,7 @@ Windows PC에서 작업할 때는 빌드와 테스트를 PC에서 직접 돌린�
 | `overlay.layout` | `compact` | 오버레이 형식(`compact`, `tall`). 계획 5에서 더함([05](05-app-overlay.md) 14절) |
 | `overlay.opacity` | `0.6` | 오버레이 바탕의 불투명도(0~1). 낮을수록 뒤가 더 비친다 |
 | `overlay.hideOnFullscreenApp` | `true` | 다른 앱이 전체 화면일 때 숨김 |
-| `fullscreen.opacity` | `0.75` | 전체 화면 HUD 바탕의 불투명도(0~1). 계획 6에서 기본값을 `0.3`으로 낮춘다([06](06-fullscreen-hud.md) 5절) |
+| `fullscreen.opacity` | `0.3` | 전체 화면 HUD 바탕의 불투명도(0~1). 계획 6에서 `0.75`에서 낮췄다([06](06-fullscreen-hud.md) 5절) |
 | `fullscreen.maxFps` | 없음 | 전체 화면 HUD가 1초에 그리는 횟수의 상한(15~240). 적지 않으면 상한이 없다. 계획 6에서 더했다([06](06-fullscreen-hud.md) 6절, 13절) |
 | `hotkey` | `Ctrl+Alt+H` | 전체 화면 HUD 여닫기 |
 | `thresholds.warn` | `80` | 주황으로 바뀌는 사용률(%) |
