@@ -40,8 +40,8 @@ public sealed class FrameStats
 
     public int TargetFps { get; }
 
-    /// <summary>판정의 목표. 60과 상한 가운데 작은 쪽이다.</summary>
-    public static int TargetFor(int maxFps) => Math.Min(GoalFps, Math.Max(1, maxFps));
+    /// <summary>판정의 목표. 60과 상한 가운데 작은 쪽이다. 상한이 없으면 60이다.</summary>
+    public static int TargetFor(int? maxFps) => maxFps is { } cap ? Math.Min(GoalFps, Math.Max(1, cap)) : GoalFps;
 
     /// <summary>이보다 긴 간격은 느린 프레임으로 센다. 목표 간격의 1.5배다.</summary>
     public static double SlowIntervalMs(int targetFps) => 1.5 * 1000 / targetFps;

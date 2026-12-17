@@ -24,7 +24,7 @@ public static class SettingsLoader
         ["tall"] = OverlayLayout.Tall,
     };
 
-    /// <summary>fullscreen.maxFps가 받는 범위(06 문서 6절).</summary>
+    /// <summary>fullscreen.maxFps가 받는 범위(06 문서 6절). 적지 않으면 상한이 없다.</summary>
     public const int MinFps = 15;
     public const int MaxFps = 240;
 
@@ -88,7 +88,7 @@ public static class SettingsLoader
                     ReadChoice(overlay, "layout", "overlay.layout", LayoutNames, defaults.Overlay.Layout, invalid)),
                 new FullscreenSettings(
                     ReadDouble(fullscreen, "opacity", "fullscreen.opacity", 0, 1, defaults.Fullscreen.Opacity, invalid),
-                    ReadInt(fullscreen, "maxFps", "fullscreen.maxFps", MinFps, MaxFps, defaults.Fullscreen.MaxFps, invalid)),
+                    ReadOptionalInt(fullscreen, "maxFps", "fullscreen.maxFps", MinFps, MaxFps, defaults.Fullscreen.MaxFps, invalid)),
                 ReadHotkey(root, defaults.Hotkey, invalid),
                 ReadThresholds(thresholds, defaults.Thresholds, invalid),
                 ReadWeather(weather, invalid),
@@ -154,6 +154,26 @@ public static class SettingsLoader
         if (!TryGet(section, name, out var element))
         {
             return fallback;
+        }
+
+        if (element.ValueKind == JsonValueKind.Number
+            && element.TryGetInt32(out var value)
+            && value >= min
+            && value <= max)
+        {
+            return value;
+        }
+
+        invalid.Add(path);
+        return fallback;
+    }
+
+    // 적지 않은 것과 null은 "없음"이다. 범위 밖이거나 정수가 아니면 기본값으로 두고 알린다.
+    private static int? ReadOptionalInt(JsonElement? section, string name, string path, int min, int max, int? fallback, List<string> invalid)
+    {
+        if (!TryGet(section, name, out var element) || element.ValueKind == JsonValueKind.Null)
+        {
+            return null;
         }
 
         if (element.ValueKind == JsonValueKind.Number

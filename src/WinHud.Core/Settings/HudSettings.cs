@@ -24,9 +24,9 @@ public sealed record OverlaySettings(
 
 /// <summary>
 /// Opacity는 전체 화면 HUD 바탕의 불투명도다. 패널의 바탕은 따로 있다(06 문서 5절).
-/// MaxFps는 움직이는 것을 1초에 그리는 횟수의 상한이다(06 문서 6절).
+/// MaxFps는 움직이는 것을 1초에 그리는 횟수의 상한이다. null이면 상한이 없고 WPF가 그릴 차례를 줄 때마다 그린다(06 문서 6절).
 /// </summary>
-public sealed record FullscreenSettings(double Opacity, int MaxFps);
+public sealed record FullscreenSettings(double Opacity, int? MaxFps);
 
 public sealed record ThresholdSettings(double Warn, double Critical);
 
@@ -66,7 +66,7 @@ public sealed record HudSettings(
 {
     public static HudSettings Default { get; } = new(
         new OverlaySettings(OverlayEdge.Right, 120, 0.6, true, 12, OverlayLayout.Compact),
-        new FullscreenSettings(0.3, 60),
+        new FullscreenSettings(0.3, null),
         "Ctrl+Alt+H",
         new ThresholdSettings(80, 95),
         null,

@@ -14,14 +14,14 @@ internal sealed record FullscreenWindowLook(bool IsVisible, PixelRect Window, Pi
 
 /// <summary>
 /// 돌고 있는 HUD의 전체 화면 쪽을 한 번 본 것. Window와 Frames는 창이 아직 한 번도 뜨지 않았으면 null이다.
-/// Frames는 마지막으로 연 뒤로 그린 프레임의 통계다.
+/// Frames는 마지막으로 연 뒤로 그린 프레임의 통계다. MaxFps가 null이면 프레임 상한이 없다.
 /// </summary>
 internal sealed record FullscreenLook(
     bool IsOpen,
     FullscreenWindowLook? Window,
     bool HotkeyRegistered,
     bool WeatherConfigured,
-    int MaxFps,
+    int? MaxFps,
     FrameSummary? Frames);
 
 /// <summary>

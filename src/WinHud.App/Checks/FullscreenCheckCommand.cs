@@ -70,7 +70,15 @@ internal static class FullscreenCheckCommand
         report.Add("hotkey.registered", seen.HotkeyRegistered);
 
         var frames = seen.Frames;
-        report.Add("frames.maxFps", probe.MaxFps);
+        if (probe.MaxFps is { } cap)
+        {
+            report.Add("frames.maxFps", cap);
+        }
+        else
+        {
+            report.Add("frames.maxFps", "none");
+        }
+
         report.Add("frames.targetFps", frames.TargetFps);
         report.Add("frames.count", frames.Frames);
         report.Add("frames.seconds", frames.Seconds, "0.0");
@@ -163,7 +171,8 @@ internal static class FullscreenCheckCommand
 
         public bool MediaPresent { get; private set; }
 
-        public int MaxFps { get; private set; }
+        /// <summary>프레임 상한. null이면 상한이 없다.</summary>
+        public int? MaxFps { get; private set; }
 
         public void Look()
         {

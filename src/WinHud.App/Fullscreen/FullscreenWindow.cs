@@ -16,7 +16,7 @@ namespace WinHud.App.Fullscreen;
 /// 전체 화면 HUD의 창(06 문서 3절, 5절). 주 모니터 전체를 덮고, 포커스를 받고, 항상 위에 있고, Alt+Tab과 작업 표시줄에 나오지 않는다.
 /// 처음 열 때 만들고 닫을 때는 숨기기만 한다. Esc를 누르거나 다른 창으로 포커스가 넘어가면 닫아 달라고 알린다.
 /// 바탕은 어두운 색에 fullscreen.opacity를 적용한 것이고, 내용은 기준 배치를 화면 크기에 맞춰 줄이거나 늘려 가운데에 둔다.
-/// 열려 있는 동안에만 프레임 알림을 듣고, 1초에 그리는 횟수를 fullscreen.maxFps에 맞춘다(06 문서 6절).
+/// 열려 있는 동안에만 프레임 알림을 듣는다. fullscreen.maxFps가 있으면 1초에 그리는 횟수를 그 값에 맞추고, 없으면 차례마다 그린다(06 문서 6절).
 /// </summary>
 internal sealed class FullscreenWindow : Window
 {
@@ -75,8 +75,8 @@ internal sealed class FullscreenWindow : Window
     /// <summary>창 핸들. 창이 한 번도 뜨지 않았으면 0이다.</summary>
     public IntPtr Handle => _handle;
 
-    /// <summary>1초에 그리는 횟수의 상한.</summary>
-    public int MaxFps => _pacer.MaxFps;
+    /// <summary>1초에 그리는 횟수의 상한. null이면 상한이 없다.</summary>
+    public int? MaxFps => _pacer.MaxFps;
 
     /// <summary>마지막으로 연 뒤로 그린 프레임의 통계.</summary>
     public FrameSummary Frames => _stats.Summarize();
