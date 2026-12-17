@@ -3,7 +3,9 @@ using WinHud.Core.Display;
 
 namespace WinHud.App;
 
-/// <summary>오버레이의 색과 글꼴. 어두운 바탕에 청록 선이다(05 문서 6절). 색은 개요의 그림과 같다.</summary>
+/// <summary>
+/// 오버레이와 전체 화면 HUD의 색과 글꼴. 어두운 바탕에 청록 선이다(05 문서 6절, 06 문서 5절). 색은 개요의 그림과 같다.
+/// </summary>
 internal static class Theme
 {
     /// <summary>오래된 값을 흐리게 보일 때의 불투명도.</summary>
@@ -20,6 +22,30 @@ internal static class Theme
 
     /// <summary>긴 형식의 네트워크 그래프에서 보내는 속도의 선. 받는 속도는 Line이다.</summary>
     public static readonly Brush Upload = Frozen(0xFF, 0xB4, 0x8C, 0xF0);
+
+    /// <summary>전체 화면 HUD의 바탕색. 창이 이 색에 fullscreen.opacity를 적용한다.</summary>
+    public static readonly Brush ScreenBackdrop = Frozen(0xFF, 0x05, 0x09, 0x0F);
+
+    /// <summary>전체 화면 HUD의 패널 바탕. 불투명도가 0.75다.</summary>
+    public static readonly Brush PanelBackdrop = Frozen(0xBF, 0x08, 0x12, 0x1D);
+
+    /// <summary>패널의 가는 테두리.</summary>
+    public static readonly Brush PanelBorder = Frozen(0x8C, 0x4F, 0xD8, 0xF0);
+
+    /// <summary>머리글의 색.</summary>
+    public static readonly Brush Header = Frozen(0xFF, 0x7F, 0xE3, 0xF7);
+
+    /// <summary>장식에 쓰는 옅은 선.</summary>
+    public static readonly Brush Faint = Frozen(0x59, 0x4F, 0xD8, 0xF0);
+
+    /// <summary>패널 밖의 글자에 두르는 어두운 테두리.</summary>
+    public static readonly Brush TextOutline = Frozen(0xB3, 0x05, 0x09, 0x0F);
+
+    /// <summary>코어 뒤에 옅게 까는 원.</summary>
+    public static readonly Brush CoreBackdrop = Frozen(0x6B, 0x08, 0x12, 0x1D);
+
+    /// <summary>코어의 안쪽 원.</summary>
+    public static readonly Brush CoreDisc = Frozen(0xCC, 0x08, 0x12, 0x1D);
 
     /// <summary>숫자에 쓰는 고정폭 글꼴.</summary>
     public static readonly FontFamily Mono = new("Consolas");

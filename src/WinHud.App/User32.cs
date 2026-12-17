@@ -53,6 +53,19 @@ internal static class User32
         return dpi == 0 ? 1.0 : dpi / 96.0;
     }
 
+    /// <summary>주 모니터 전체. 작업 표시줄이 있는 자리도 들어간다.</summary>
+    public static PixelRect? PrimaryMonitor()
+    {
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        return GetMonitorInfoW(MonitorFromPoint(default, DefaultToPrimary), ref info) ? ToPixelRect(info.Monitor) : null;
+    }
+
+    /// <summary>창이 지금 활성 창인지.</summary>
+    public static bool IsForeground(IntPtr window) => window != IntPtr.Zero && GetForegroundWindow() == window;
+
+    /// <summary>창을 활성 창으로 만든다. Windows가 허락하지 않으면 아무 일도 일어나지 않는다.</summary>
+    public static void BringToFront(IntPtr window) => SetForegroundWindow(window);
+
     /// <summary>주 모니터에서 작업 표시줄을 뺀 영역.</summary>
     public static PixelRect? PrimaryWorkArea()
     {
@@ -136,6 +149,10 @@ internal static class User32
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr window);
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);

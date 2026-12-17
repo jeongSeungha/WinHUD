@@ -9,13 +9,19 @@ using WinHud.Core.Settings;
 namespace WinHud.App;
 
 /// <summary>
-/// 돌고 있는 HUD 하나(05 문서 2절, 06 문서 2절). 설정 감시, 수집 한 벌, 오버레이 창, 트레이, 단축키를 잇는다.
+/// 돌고 있는 HUD 하나(05 문서 2절, 06 문서 2절). 설정 감시, 수집 한 벌, 오버레이 창, 전체 화면 창, 트레이, 단축키를 잇는다.
 /// 창과 이 클래스의 상태는 화면 스레드에서만 다룬다. 값을 읽는 일은 수집 한 벌이 스레드 풀에서 한다.
 /// </summary>
 internal sealed class HudHost
 {
     /// <summary>화면을 다시 그리고 활성 창을 확인하는 간격(05 문서 5절, 6절).</summary>
     public static readonly TimeSpan RedrawInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// 전체 화면 HUD를 연 뒤 한 번 더 그릴 때까지의 시간. 열면서 더한 항목의 첫 값은 0.25초 안에 읽기 시작한다.
+    /// 다음 1초를 기다리지 않고 그 값을 보인다.
+    /// </summary>
+    public static readonly TimeSpan FirstValuesDelay = TimeSpan.FromMilliseconds(400);
 
     private readonly string _settingsPath;
     private readonly SecretStore _secrets;
@@ -34,12 +40,19 @@ internal sealed class HudHost
     private TrayIcon? _tray;
     private HotkeyRegistration? _hotkeys;
     private bool _hotkeyRegistered;
+    private string _hotkeyText = Hotkey.Default.Text;
+
+    // 전체 화면 HUD. 창은 처음 열 때 만들고 닫을 때는 숨기기만 한다(06 문서 3절).
+    private FullscreenWindow? _fullscreen;
+    private bool _fullscreenOpen;
+    private DispatcherTimer? _firstValues;
     private CalendarAddressWindow? _addressWindow;
 
     // 수집 한 벌. 설정이나 일정 주소가 바뀌면 _wanted를 올리고, 맞추는 일(ReconcileAsync)이 새로 만든다.
     private HudPipeline? _pipeline;
     private IReadOnlyDictionary<string, TimeSpan> _intervals = new Dictionary<string, TimeSpan>();
     private bool _agendaConfigured;
+    private bool _weatherConfigured;
     private Task _reconcile = Task.CompletedTask;
     private int _wanted;
     private int _built = -1;
@@ -148,6 +161,7 @@ internal sealed class HudHost
         }
 
         var hotkey = Hotkey.TryParse(_state.Settings.Hotkey, out var parsed) ? parsed : Hotkey.Default;
+        _hotkeyText = hotkey.Text;
         _hotkeyRegistered = _hotkeys.Register(hotkey);
         _tray?.ShowHotkey(_hotkeyRegistered ? hotkey.Text : null);
         if (_hotkeyRegistered)
@@ -161,17 +175,91 @@ internal sealed class HudHost
     }
 
     // 단축키를 눌렀다. 열려 있으면 닫고 닫혀 있으면 연다.
-    private void ToggleFullscreen() => OpenFullscreen();
+    private void ToggleFullscreen()
+    {
+        if (_fullscreenOpen)
+        {
+            CloseFullscreen();
+        }
+        else
+        {
+            OpenFullscreen();
+        }
+    }
 
-    // 트레이의 "전체 화면 열기".
+    // 단축키나 트레이의 "전체 화면 열기"로 전체 화면 HUD를 연다(06 문서 3절의 순서).
     private void OpenFullscreen()
     {
-        if (_closing)
+        if (_closing || _window is null || _fullscreenOpen)
         {
             return;
         }
 
-        _log("fullscreen: requested");
+        // 1. 지금의 활성 창을 한 번 읽는다. HUD가 뜨면 HUD가 활성 창이 되므로 그 전에 읽는다. 이 읽기는 바로 끝난다.
+        _ = _pipeline?.PollNowAsync(MetricKeys.ActiveWindow.Name);
+
+        // 2. 읽는 항목을 전체 화면의 것으로 바꾼다. 다른 앱이 전체 화면이라 쉬고 있었어도 읽는다.
+        _fullscreenOpen = true;
+        _mode = CollectMode.Full;
+        Reconcile();
+
+        // 3. 오버레이를 숨기고 전체 화면 창을 띄워 포커스를 준다.
+        _window.SetShown(false);
+        var window = _fullscreen;
+        if (window is null)
+        {
+            window = new FullscreenWindow(_state.Settings.Fullscreen);
+            window.CloseRequested += CloseFullscreen;
+            _fullscreen = window;
+        }
+
+        var now = _time.GetLocalNow();
+        _history.Record(_store, now);
+        window.Draw(BuildFullscreen(now));
+        window.Open();
+        _log("fullscreen: opened");
+
+        // 더한 항목의 첫 값이 들어오면 한 번 더 그린다.
+        if (_firstValues is null)
+        {
+            _firstValues = new DispatcherTimer(DispatcherPriority.Normal, _app.Dispatcher) { Interval = FirstValuesDelay };
+            _firstValues.Tick += OnFirstValues;
+        }
+
+        _firstValues.Stop();
+        _firstValues.Start();
+    }
+
+    private void OnFirstValues(object? sender, EventArgs e)
+    {
+        _firstValues?.Stop();
+        if (_fullscreenOpen)
+        {
+            Tick();
+        }
+    }
+
+    // 같은 단축키, Esc, 포커스를 잃었을 때. 창을 숨기고, 읽는 항목을 되돌리고, 오버레이를 다시 보인다.
+    // 다른 앱이 전체 화면이면 오버레이는 계획 5의 규칙대로 숨은 채로 둔다. 이 일은 1초마다의 확인(Refresh)과 같다.
+    private void CloseFullscreen()
+    {
+        if (!_fullscreenOpen)
+        {
+            return;
+        }
+
+        _fullscreenOpen = false;
+        _firstValues?.Stop();
+        _fullscreen?.CloseView();
+        _log("fullscreen: closed");
+        Tick();
+    }
+
+    private FullscreenView BuildFullscreen(DateTimeOffset now)
+    {
+        var basics = new OverlayOptions(_state.Settings.Thresholds, _intervals, _agendaConfigured, _state.Unreadable);
+        var options = new FullscreenOptions(basics, _weatherConfigured, _hotkeyText, _hotkeyRegistered);
+        return FullscreenPresenter.Build(_store, _history, options, now);
     }
 
     // 트레이의 "일정 주소 입력". 창은 하나만 연다.
@@ -223,9 +311,22 @@ internal sealed class HudHost
     // 1초마다: 다른 앱이 전체 화면인지 보고, 최근 값을 기록하고, 창을 제자리에 두고, 저장소를 읽어 다시 그린다.
     private void Refresh(OverlayWindow window)
     {
+        var now = _time.GetLocalNow();
+        if (_fullscreenOpen && _fullscreen is { } fullscreen)
+        {
+            // 전체 화면 HUD가 열려 있다. 다른 앱이 전체 화면이어도 읽고(06 문서 4절), 오버레이는 숨겨 둔다.
+            // 최근 기록은 계속 쌓는다. 닫고 나서 오버레이의 그래프가 끊기지 않는다.
+            _mode = CollectMode.Full;
+            Reconcile();
+            _history.Record(_store, now);
+            window.SetShown(false);
+            fullscreen.Place();
+            fullscreen.Draw(BuildFullscreen(now));
+            return;
+        }
+
         var overlay = _state.Settings.Overlay;
         var hidden = overlay.HideOnFullscreenApp && FullscreenRule.IsFullscreenApp(User32.Foreground());
-        var now = _time.GetLocalNow();
         _mode = hidden ? CollectMode.Idle : CollectMode.Overlay;
         Reconcile();
 
@@ -276,8 +377,10 @@ internal sealed class HudHost
         LogSettings(loaded);
         if (changed)
         {
+            // 열려 있는 전체 화면 창은 닫지 않고 바탕의 불투명도만 다시 적용한다. 색 기준은 다음에 그릴 때 반영된다.
             _wanted++;
             _window.Apply(next.Settings.Overlay);
+            _fullscreen?.Apply(next.Settings.Fullscreen);
         }
 
         // 앞의 단축키를 풀고 새것을 등록한다. 다시 시작하지 않아도 된다.
@@ -336,6 +439,7 @@ internal sealed class HudHost
                     _built = version;
                     _intervals = created.Intervals;
                     _agendaConfigured = created.AgendaConfigured;
+                    _weatherConfigured = created.WeatherConfigured;
                 }
                 else if (_mode != CollectMode.Idle && pipeline.Mode != _mode)
                 {
@@ -379,7 +483,9 @@ internal sealed class HudHost
         }
 
         _closing = true;
+        _fullscreenOpen = false;
         _timer?.Stop();
+        _firstValues?.Stop();
         _watcher?.Dispose();
         try
         {
@@ -397,6 +503,7 @@ internal sealed class HudHost
             Crash(error);
         }
 
+        _fullscreen?.Close();
         _window?.Close();
         _app.Shutdown();
     }
