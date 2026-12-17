@@ -7,6 +7,8 @@ namespace WinHud.Sources.Windows;
 /// <summary>사용자가 쓰고 있는 창의 제목과 프로세스 이름을 읽는다. 둘 다 로그나 예외 메시지에 넣지 않는다.</summary>
 public sealed class ActiveWindowSource : MetricSource<ActiveWindow>
 {
+    // 주기 관리자의 읽기와 전체 화면 HUD를 열기 직전의 읽기(06 문서 3절)가 겹칠 수 있어서 잠근다.
+    private readonly object _gate = new();
     private ActiveWindow _last = ActiveWindow.None;
     private uint _namedProcessId;
     private string _processName = "";
@@ -25,21 +27,24 @@ public sealed class ActiveWindowSource : MetricSource<ActiveWindow>
 
     protected override Task<ActiveWindow> ReadAsync(CancellationToken cancellationToken)
     {
-        ActiveWindow? foreground = null;
-        var isOwnWindow = false;
-        var window = GetForegroundWindow();
-        if (window != IntPtr.Zero)
+        lock (_gate)
         {
-            GetWindowThreadProcessId(window, out var processId);
-            isOwnWindow = processId == (uint)Environment.ProcessId;
-            if (!isOwnWindow)
+            ActiveWindow? foreground = null;
+            var isOwnWindow = false;
+            var window = GetForegroundWindow();
+            if (window != IntPtr.Zero)
             {
-                foreground = new ActiveWindow(Title(window), ProcessName(processId));
+                GetWindowThreadProcessId(window, out var processId);
+                isOwnWindow = processId == (uint)Environment.ProcessId;
+                if (!isOwnWindow)
+                {
+                    foreground = new ActiveWindow(Title(window), ProcessName(processId));
+                }
             }
-        }
 
-        _last = Choose(foreground, isOwnWindow, _last);
-        return Task.FromResult(_last);
+            _last = Choose(foreground, isOwnWindow, _last);
+            return Task.FromResult(_last);
+        }
     }
 
     private static string Title(IntPtr window)

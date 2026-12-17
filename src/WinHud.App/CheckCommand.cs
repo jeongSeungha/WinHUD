@@ -169,11 +169,10 @@ internal static class CheckCommand
 
         public OverlayObservation Observation()
         {
-            var expected = HudPipeline.OverlaySources.ToList();
-            if (Last?.AgendaConfigured == true)
-            {
-                expected.Add(MetricKeys.Agenda.Name);
-            }
+            // 일정 수집기는 일정 주소가 있을 때만 있다.
+            var expected = HudPipeline.OverlaySources
+                .Where(name => name != MetricKeys.Agenda.Name || Last?.AgendaConfigured == true)
+                .ToList();
 
             return new OverlayObservation(
                 _looks,
@@ -223,14 +222,14 @@ internal static class CheckCommand
                 missing.Add("gpu temperature");
             }
 
-            // 오버레이에 없는 항목은 값이 들어와 있으면 안 된다. 보이는 항목만 읽는다.
+            // 전체 화면 HUD에만 있는 항목은 값이 들어와 있으면 안 된다. 보이는 항목만 읽는다(HudPipeline.FullOnlySources).
             var unexpected = new List<string>();
             AddIfRead(unexpected, store, MetricKeys.CpuCores);
             AddIfRead(unexpected, store, MetricKeys.Disks);
             AddIfRead(unexpected, store, MetricKeys.Ping);
             AddIfRead(unexpected, store, MetricKeys.Processes);
-            AddIfRead(unexpected, store, MetricKeys.ActiveWindow);
             AddIfRead(unexpected, store, MetricKeys.Media);
+            AddIfRead(unexpected, store, MetricKeys.Weather);
 
             _missingValues = missing;
             _unexpectedReadings = unexpected;

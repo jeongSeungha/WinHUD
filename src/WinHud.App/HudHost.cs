@@ -41,7 +41,9 @@ internal sealed class HudHost
     private Task _reconcile = Task.CompletedTask;
     private int _wanted;
     private int _built = -1;
-    private bool _collect;
+
+    // 지금 읽어야 하는 범위(06 문서 4절). 맞추는 일이 수집 한 벌을 이것에 맞춘다.
+    private CollectMode _mode = CollectMode.Idle;
 
     private bool _closing;
     private ExitCode _exitCode = ExitCode.Ok;
@@ -178,7 +180,7 @@ internal sealed class HudHost
         var overlay = _state.Settings.Overlay;
         var hidden = overlay.HideOnFullscreenApp && FullscreenRule.IsFullscreenApp(User32.Foreground());
         var now = _time.GetLocalNow();
-        _collect = !hidden;
+        _mode = hidden ? CollectMode.Idle : CollectMode.Overlay;
         Reconcile();
 
         // 짧은 형식에서도 기록한다. 형식을 바꿨을 때 그래프가 빈 채로 시작하지 않게 한다.
@@ -255,7 +257,7 @@ internal sealed class HudHost
         }
     }
 
-    // 수집 한 벌을 지금 바라는 상태(_wanted, _collect)에 맞춘다. 한 번에 하나만 돌고, 도는 동안 바뀐 것은 다음 바퀴에서 본다.
+    // 수집 한 벌을 지금 바라는 상태(_wanted, _mode)에 맞춘다. 한 번에 하나만 돌고, 도는 동안 바뀐 것은 다음 바퀴에서 본다.
     private async Task ReconcileAsync()
     {
         try
@@ -282,11 +284,11 @@ internal sealed class HudHost
                     _intervals = created.Intervals;
                     _agendaConfigured = created.AgendaConfigured;
                 }
-                else if (_collect && !pipeline.IsCollecting)
+                else if (_mode != CollectMode.Idle && pipeline.Mode != _mode)
                 {
-                    pipeline.StartCollecting();
+                    pipeline.StartCollecting(_mode);
                 }
-                else if (!_collect && pipeline.IsCollecting)
+                else if (_mode == CollectMode.Idle && pipeline.IsCollecting)
                 {
                     await pipeline.StopCollectingAsync();
                 }
