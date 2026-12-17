@@ -1,4 +1,7 @@
 using System.IO;
+using WinHud.App.Checks;
+using WinHud.App.Settings;
+using WinHud.App.Shell;
 using WinHud.Core.Logging;
 
 namespace WinHud.App;

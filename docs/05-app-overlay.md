@@ -614,3 +614,31 @@ PC의 세션이 대상 PC(QHD, 배율 100%, 작업 영역 2560×1392)에서 11�
 - **그 값만 바꿔 쓴다.** 설정 파일은 사용자가 손으로 고치는 파일이다. 주석과 모양을 앱이 지우지 않는다.
 - **깨진 파일은 고치지 않는다.** 어디가 틀렸는지 모르는 파일에 값을 끼워 넣으면 더 망가뜨릴 수 있다. 경고가 이미 화면에 떠 있다(4절).
 - **형식 하나만 넣는다.** 설정 화면을 두지 않는다는 원칙(개요 2절)은 그대로다. 메뉴 한 줄로 끝나는 것만 예외로 둔다.
+
+## 17. 추가: 폴더 나누기
+
+계획 6에서 전체 화면 쪽 파일이 붙어 `WinHud.App`의 코드 파일이 한 폴더에 44개가 됐다. Core처럼 폴더로 나눈다(사용자 결정, 2026-12-17). 파일의 자리와 네임스페이스만 바꾸고 동작은 바꾸지 않는다. 브랜치는 `feature/fullscreen-hud`이고, 계획 6의 PC 확인보다 먼저 한다. PC에서는 나눈 뒤의 것을 본다.
+
+| 자리 | 들어 있는 것 |
+|---|---|
+| (맨 위) | 실행 파일의 진입점과 앱 전체에 걸친 것. `Program`, `HudHost`, `AppInstance`, `AppPaths`, `ExitCode`, `ErrorText` |
+| `Pipeline` | 수집 연결. `HudPipeline`, `LoggedSource` |
+| `Overlay` | 오버레이 창과 두 형식의 내용. `OverlayWindow`, `OverlayPanel`, `TallPanel`, `OverlayGeometry`, `RingGauge` |
+| `Fullscreen` | 전체 화면 창, 장면, 패널, 그리는 부품. `FullscreenWindow`, `FullscreenScene`, 패널 두 파일, `HudPanel`, `HudBar`, `HudCharts`, `CoreGauge`, `HudDrawing`, `HudText` |
+| `Drawing` | 두 화면이 함께 쓰는 것. `Theme`, `LineGraph` |
+| `Shell` | Windows에 묻고 시키고 등록하는 것. `TrayIcon`, `HotkeyRegistration`, `Autostart`, `Installer`, `User32` |
+| `Settings` | 설정 파일과 일정 주소. `SettingsState`, `SettingsWatcher`, `SettingsFile`, `SecretStore`, `CalendarAddress`, `CalendarAddressCheck`, `CalendarAddressWindow` |
+| `Checks` | `check` 명령. `CheckCommand`, `CheckOptions`, `CheckReport`, `OverlayChecks`, `FullscreenChecks`, `FullscreenCheckCommand`, `CpuMeter` |
+
+- 네임스페이스는 폴더와 같다(`WinHud.App.Overlay` 등). Core와 같은 방식이다. 맨 위의 것은 `WinHud.App`이고, 아래 폴더에서 `using` 없이 보인다.
+- 테스트 프로젝트도 같은 폴더 이름으로 나눈다. 맨 위 형식의 테스트와, 테스트가 함께 쓰는 `TempFolder`·`TestRegistryKey`는 맨 위에 둔다.
+- 폴더 사이의 참조는 있는 그대로 둔다. 전체 화면은 `OverlayPanel`에 있는 글자를 만드는 것과 오래된 값을 흐리게 하는 것을 쓴다. 두 창은 `check`가 읽는 창의 모습(`WindowLook`, `FullscreenWindowLook`)을 `Checks`에서 가져온다. 이것을 풀려면 파일 안의 코드를 옮겨야 해서 이번에는 하지 않는다.
+- 처리하지 못한 예외의 로그에 찍히는 형식 이름에 폴더 이름이 들어간다(`WinHud.App.Overlay.OverlayWindow` 등). 그 밖에 바뀌는 동작은 없다.
+
+**맨 위에 여섯 파일을 남긴 이유.** Core는 라이브러리라서 모든 파일이 주제 하나에 속한다. 앱은 실행 파일이라서 진입점과 전체를 잇는 것, 어디서나 쓰는 것이 있다. 이 여섯을 한 폴더에 모으면 그 폴더에 내용을 말해 주는 이름을 붙일 수 없다. 맨 위에 두면 처음 읽는 사람이 `Program`을 바로 찾는다(사용자 결정, 2026-12-17).
+
+확인은 자동 빌드로 한다. 테스트와 두 스모크 실행(오버레이, 전체 화면)이 그대로 통과해야 한다.
+
+| 작업 | 내용 | 커밋 |
+|---|---|---|
+| 24 | 파일 옮기기, 네임스페이스, 이 절 | `refactor(app): group the app sources into folders` |
