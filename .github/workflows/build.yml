@@ -76,6 +76,16 @@ jobs:
           Get-Content $out -ErrorAction SilentlyContinue
           Get-ChildItem (Join-Path $env:LOCALAPPDATA 'WinHUD\logs') -Filter *.log -ErrorAction SilentlyContinue | Get-Content
           exit $check.ExitCode
+      - name: Smoke-run the full-screen HUD
+        timeout-minutes: 3
+        run: |
+          $app = (Resolve-Path artifacts/App/WinHud.App.exe).Path
+          $out = Join-Path (Get-Location) 'artifacts\smoke-fullscreen.txt'
+          $check = Start-Process -FilePath $app -ArgumentList "check --fullscreen --smoke --seconds 15 --out `"$out`"" -Wait -PassThru
+          Write-Host "check exit code: $($check.ExitCode)"
+          Get-Content $out -ErrorAction SilentlyContinue
+          Get-ChildItem (Join-Path $env:LOCALAPPDATA 'WinHUD\logs') -Filter *.log -ErrorAction SilentlyContinue | Get-Content
+          exit $check.ExitCode
       - name: Install the app, start it, stop it and remove it
         timeout-minutes: 3
         run: |
