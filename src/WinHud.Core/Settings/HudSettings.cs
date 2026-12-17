@@ -22,7 +22,11 @@ public sealed record OverlaySettings(
     int MarginX,
     OverlayLayout Layout);
 
-public sealed record FullscreenSettings(double Opacity);
+/// <summary>
+/// Opacity는 전체 화면 HUD 바탕의 불투명도다. 패널의 바탕은 따로 있다(06 문서 5절).
+/// MaxFps는 움직이는 것을 1초에 그리는 횟수의 상한이다(06 문서 6절).
+/// </summary>
+public sealed record FullscreenSettings(double Opacity, int MaxFps);
 
 public sealed record ThresholdSettings(double Warn, double Critical);
 
@@ -48,6 +52,9 @@ public sealed record SensorSettings(IReadOnlyDictionary<string, string> Labels, 
     public override int GetHashCode() => HashCode.Combine(Labels.Count, Hidden.Count);
 }
 
+/// <summary>
+/// 설정 한 벌. Hotkey는 Hotkey.TryParse가 읽을 수 있는 글자이고, 설정 파일에서 읽은 것은 정한 모양("Ctrl+Alt+H")으로 맞춰져 있다.
+/// </summary>
 public sealed record HudSettings(
     OverlaySettings Overlay,
     FullscreenSettings Fullscreen,
@@ -59,7 +66,7 @@ public sealed record HudSettings(
 {
     public static HudSettings Default { get; } = new(
         new OverlaySettings(OverlayEdge.Right, 120, 0.6, true, 12, OverlayLayout.Compact),
-        new FullscreenSettings(0.75),
+        new FullscreenSettings(0.3, 60),
         "Ctrl+Alt+H",
         new ThresholdSettings(80, 95),
         null,

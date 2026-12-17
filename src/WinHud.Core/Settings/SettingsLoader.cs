@@ -24,6 +24,10 @@ public static class SettingsLoader
         ["tall"] = OverlayLayout.Tall,
     };
 
+    /// <summary>fullscreen.maxFps가 받는 범위(06 문서 6절).</summary>
+    public const int MinFps = 15;
+    public const int MaxFps = 240;
+
     public static SettingsLoadResult LoadFile(string path)
     {
         if (!File.Exists(path))
@@ -83,8 +87,9 @@ public static class SettingsLoader
                     ReadInt(overlay, "marginX", "overlay.marginX", 0, 400, defaults.Overlay.MarginX, invalid),
                     ReadChoice(overlay, "layout", "overlay.layout", LayoutNames, defaults.Overlay.Layout, invalid)),
                 new FullscreenSettings(
-                    ReadDouble(fullscreen, "opacity", "fullscreen.opacity", 0, 1, defaults.Fullscreen.Opacity, invalid)),
-                ReadText(root, "hotkey", "hotkey", 64, defaults.Hotkey, invalid),
+                    ReadDouble(fullscreen, "opacity", "fullscreen.opacity", 0, 1, defaults.Fullscreen.Opacity, invalid),
+                    ReadInt(fullscreen, "maxFps", "fullscreen.maxFps", MinFps, MaxFps, defaults.Fullscreen.MaxFps, invalid)),
+                ReadHotkey(root, defaults.Hotkey, invalid),
                 ReadThresholds(thresholds, defaults.Thresholds, invalid),
                 ReadWeather(weather, invalid),
                 ReadText(ping, "host", "ping.host", 253, defaults.PingHost, invalid),
@@ -196,6 +201,23 @@ public static class SettingsLoader
         }
 
         invalid.Add(path);
+        return fallback;
+    }
+
+    // 단축키는 해석할 수 있는 것만 받고, 순서와 대소문자를 맞춘 모양으로 둔다. 같은 단축키를 다르게 적어도 같은 설정이다.
+    private static string ReadHotkey(JsonElement root, string fallback, List<string> invalid)
+    {
+        if (!root.TryGetProperty("hotkey", out var element))
+        {
+            return fallback;
+        }
+
+        if (element.ValueKind == JsonValueKind.String && Hotkey.TryParse(element.GetString(), out var hotkey))
+        {
+            return hotkey.Text;
+        }
+
+        invalid.Add("hotkey");
         return fallback;
     }
 

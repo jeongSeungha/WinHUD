@@ -8,7 +8,8 @@
     "layout": "compact"
   },
   "fullscreen": {
-    "opacity": 0.75
+    "opacity": 0.3,
+    "maxFps": 60
   },
   "hotkey": "Ctrl+Alt+H",
   "thresholds": {
