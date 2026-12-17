@@ -2,7 +2,7 @@ namespace WinHud.App.Tests;
 
 public class OverlayChecksTests
 {
-    private static readonly string[] Overlay = { "cpu.total", "memory", "gpu", "network" };
+    private static readonly string[] Overlay = { "cpu.total", "memory", "gpu", "network", "activeWindow" };
 
     private static readonly string[] None = Array.Empty<string>();
 
@@ -100,7 +100,7 @@ public class OverlayChecksTests
     [Fact]
     public void The_order_of_the_sources_does_not_matter()
     {
-        Assert.Empty(Problems(Good with { Subscribed = new[] { "network", "gpu", "memory", "cpu.total" } }));
+        Assert.Empty(Problems(Good with { Subscribed = new[] { "activeWindow", "network", "gpu", "memory", "cpu.total" } }));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class OverlayChecksTests
         var seen = Good with { Subscribed = Overlay.Append("ping").ToArray() };
 
         Assert.Equal(
-            new[] { "sources: reading [cpu.total, memory, gpu, network, ping] instead of [cpu.total, memory, gpu, network]" },
+            new[] { "sources: reading [cpu.total, memory, gpu, network, activeWindow, ping] instead of [cpu.total, memory, gpu, network, activeWindow]" },
             Problems(seen));
     }
 
@@ -119,7 +119,7 @@ public class OverlayChecksTests
         var seen = Good with { Subscribed = new[] { "cpu.total", "memory" } };
 
         Assert.Equal(
-            new[] { "sources: reading [cpu.total, memory] instead of [cpu.total, memory, gpu, network]" },
+            new[] { "sources: reading [cpu.total, memory] instead of [cpu.total, memory, gpu, network, activeWindow]" },
             Problems(seen));
     }
 
@@ -127,7 +127,7 @@ public class OverlayChecksTests
     public void Reading_nothing_fails()
     {
         Assert.Equal(
-            new[] { "sources: reading [] instead of [cpu.total, memory, gpu, network]" },
+            new[] { "sources: reading [] instead of [cpu.total, memory, gpu, network, activeWindow]" },
             Problems(Good with { Subscribed = None }));
     }
 

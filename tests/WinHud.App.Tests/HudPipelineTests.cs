@@ -11,6 +11,7 @@ namespace WinHud.App.Tests;
 public class HudPipelineTests
 {
     private const string Agenda = "agenda";
+    private const string Weather = "weather";
 
     // 일반 권한 수집기 열 개의 이름.
     private static readonly string[] WindowsNames =
@@ -18,7 +19,11 @@ public class HudPipelineTests
         "cpu.total", "cpu.cores", "memory", "gpu", "disks", "network", "ping", "processes", "activeWindow", "media",
     };
 
-    private static readonly string[] OverlayNames = { "cpu.total", "memory", "gpu", "network" };
+    // 오버레이가 보일 때 읽는 것. 활성 창은 전체 화면 HUD를 열 때 보여주려고 미리 읽어 둔다(06 문서 4절).
+    private static readonly string[] OverlayNames = { "cpu.total", "memory", "gpu", "network", "activeWindow" };
+
+    // 전체 화면 HUD가 열려 있을 때만 더 읽는 것.
+    private static readonly string[] FullOnlyNames = { "cpu.cores", "disks", "ping", "processes", "media" };
 
     private static readonly SensorMessage Message = new(
         new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.FromHours(9)),
@@ -29,9 +34,10 @@ public class HudPipelineTests
     private readonly ConcurrentQueue<string> _log = new();
     private readonly FakeHelper _helper = new();
 
-    private Dictionary<string, FakeSource> NewSources(bool withAgenda) =>
+    private Dictionary<string, FakeSource> NewSources(bool withAgenda, bool withWeather = false) =>
         WindowsNames
             .Concat(withAgenda ? new[] { Agenda } : Array.Empty<string>())
+            .Concat(withWeather ? new[] { Weather } : Array.Empty<string>())
             .ToDictionary(name => name, name => new FakeSource(name, _store, _time));
 
     private HudPipeline NewPipeline(IEnumerable<FakeSource> sources, params IDisposable[] owned) =>
@@ -59,12 +65,224 @@ public class HudPipelineTests
     }
 
     [Fact]
-    public void The_overlay_reads_cpu_memory_gpu_and_network()
+    public void Each_mode_has_its_own_list_of_sources()
     {
         Assert.Equal(
-            new[] { MetricKeys.CpuTotal.Name, MetricKeys.Memory.Name, MetricKeys.Gpu.Name, MetricKeys.Network.Name },
+            new[]
+            {
+                MetricKeys.CpuTotal.Name, MetricKeys.Memory.Name, MetricKeys.Gpu.Name, MetricKeys.Network.Name,
+                MetricKeys.ActiveWindow.Name, MetricKeys.Agenda.Name,
+            },
             HudPipeline.OverlaySources);
-        Assert.Equal(OverlayNames, HudPipeline.OverlaySources);
+        Assert.Equal(OverlayNames.Append(Agenda), HudPipeline.OverlaySources);
+        Assert.Equal(FullOnlyNames.Append(Weather), HudPipeline.FullOnlySources);
+
+        Assert.Empty(HudPipeline.SourcesFor(CollectMode.Idle));
+        Assert.Equal(HudPipeline.OverlaySources, HudPipeline.SourcesFor(CollectMode.Overlay));
+        Assert.Equal(HudPipeline.OverlaySources.Concat(HudPipeline.FullOnlySources), HudPipeline.SourcesFor(CollectMode.Full));
+    }
+
+    [Fact]
+    public async Task A_new_pipeline_is_idle()
+    {
+        await using var pipeline = NewPipeline(NewSources(withAgenda: true, withWeather: true).Values);
+
+        Assert.Equal(CollectMode.Idle, pipeline.Mode);
+        Assert.False(pipeline.IsCollecting);
+        Assert.Empty(pipeline.Subscribed);
+    }
+
+    [Fact]
+    public async Task An_open_full_screen_hud_reads_everything()
+    {
+        var sources = NewSources(withAgenda: true, withWeather: true);
+        var all = OverlayNames.Append(Agenda).Concat(FullOnlyNames).Append(Weather).ToArray();
+        await using var pipeline = NewPipeline(sources.Values);
+
+        pipeline.StartCollecting(CollectMode.Full);
+        await Until(() => sources.Values.All(source => source.Polls > 0) && pipeline.SensorsConnected);
+
+        Assert.Equal(CollectMode.Full, pipeline.Mode);
+        Assert.True(pipeline.IsCollecting);
+        Assert.Equal(all, pipeline.Subscribed);
+        Assert.Equal(sources.Count, all.Length);
+    }
+
+    [Fact]
+    public async Task Without_coordinates_there_is_no_weather_to_read()
+    {
+        await using var plain = NewPipeline(NewSources(withAgenda: false).Values);
+        await using var located = NewPipeline(NewSources(withAgenda: false, withWeather: true).Values);
+
+        plain.StartCollecting(CollectMode.Full);
+
+        Assert.False(plain.WeatherConfigured);
+        Assert.True(located.WeatherConfigured);
+        Assert.Equal(OverlayNames.Concat(FullOnlyNames), plain.Subscribed);
+    }
+
+    [Fact]
+    public async Task Opening_the_full_screen_hud_adds_to_what_the_overlay_reads()
+    {
+        var sources = NewSources(withAgenda: false, withWeather: true);
+        await using var pipeline = NewPipeline(sources.Values);
+        pipeline.StartCollecting();
+        await Until(() => sources["cpu.total"].Polls > 0 && pipeline.SensorsConnected);
+        Assert.Equal(CollectMode.Overlay, pipeline.Mode);
+        Assert.Equal(0, sources["disks"].Polls);
+        Assert.Equal(0, sources[Weather].Polls);
+
+        // 더한 항목은 주기 관리자의 다음 확인 때 읽는다.
+        pipeline.StartCollecting(CollectMode.Full);
+        await Until(() => FullOnlyNames.Append(Weather).All(name => sources[name].Polls > 0), PollScheduler.TickPeriod);
+
+        Assert.Equal(CollectMode.Full, pipeline.Mode);
+        Assert.Equal(OverlayNames.Concat(FullOnlyNames).Append(Weather), pipeline.Subscribed);
+
+        // 읽기와 도우미 연결은 끊기지 않고 이어진다.
+        Assert.Equal(1, _helper.Connects);
+        Assert.True(pipeline.SensorsConnected);
+    }
+
+    [Fact]
+    public async Task Closing_the_full_screen_hud_stops_what_it_added()
+    {
+        var sources = NewSources(withAgenda: true, withWeather: true);
+        await using var pipeline = NewPipeline(sources.Values);
+        pipeline.StartCollecting(CollectMode.Full);
+        await Until(() => sources.Values.All(source => source.Polls > 0) && pipeline.SensorsConnected);
+
+        pipeline.StartCollecting(CollectMode.Overlay);
+
+        Assert.Equal(CollectMode.Overlay, pipeline.Mode);
+        Assert.Equal(OverlayNames.Append(Agenda), pipeline.Subscribed);
+
+        // 읽는 중이던 것이 끝나기를 잠깐 기다린 뒤, 더했던 항목은 더 읽지 않고 오버레이의 항목은 계속 읽는지 본다.
+        await Task.Delay(100);
+        var added = FullOnlyNames.Append(Weather).ToDictionary(name => name, name => sources[name].Polls);
+        var cpu = sources["cpu.total"].Polls;
+        await Until(() => sources["cpu.total"].Polls >= cpu + 3, TimeSpan.FromSeconds(1));
+
+        Assert.All(added, entry => Assert.Equal(entry.Value, sources[entry.Key].Polls));
+        Assert.Equal(1, _helper.Connects);
+        Assert.True(pipeline.SensorsConnected);
+    }
+
+    [Fact]
+    public async Task Opening_it_again_reads_the_added_sources_again()
+    {
+        var sources = NewSources(withAgenda: false);
+        await using var pipeline = NewPipeline(sources.Values);
+        pipeline.StartCollecting(CollectMode.Full);
+        await Until(() => FullOnlyNames.All(name => sources[name].Polls > 0));
+        pipeline.StartCollecting(CollectMode.Overlay);
+        await Task.Delay(100);
+        var before = FullOnlyNames.ToDictionary(name => name, name => sources[name].Polls);
+
+        pipeline.StartCollecting(CollectMode.Full);
+        await Until(() => FullOnlyNames.All(name => sources[name].Polls > before[name]), PollScheduler.TickPeriod);
+
+        Assert.Equal(OverlayNames.Concat(FullOnlyNames), pipeline.Subscribed);
+    }
+
+    [Fact]
+    public async Task The_full_screen_hud_opens_while_nothing_is_being_read()
+    {
+        // 다른 앱이 전체 화면이라 쉬고 있었다. 단축키로 부르면 쉼에서 바로 전체 화면 상태가 된다.
+        var sources = NewSources(withAgenda: false);
+        await using var pipeline = NewPipeline(sources.Values);
+        pipeline.StartCollecting();
+        await Until(() => sources["cpu.total"].Polls > 0 && pipeline.SensorsConnected);
+        await pipeline.StopCollectingAsync();
+        Assert.Equal(CollectMode.Idle, pipeline.Mode);
+
+        pipeline.StartCollecting(CollectMode.Full);
+        await Until(() => sources["processes"].Polls > 0 && pipeline.SensorsConnected);
+
+        Assert.Equal(CollectMode.Full, pipeline.Mode);
+        Assert.Equal(OverlayNames.Concat(FullOnlyNames), pipeline.Subscribed);
+        Assert.Equal(2, _helper.Connects);
+    }
+
+    [Fact]
+    public async Task Stopping_while_the_full_screen_hud_is_open_reads_nothing()
+    {
+        var sources = NewSources(withAgenda: true, withWeather: true);
+        await using var pipeline = NewPipeline(sources.Values);
+        pipeline.StartCollecting(CollectMode.Full);
+        await Until(() => sources.Values.All(source => source.Polls > 0) && pipeline.SensorsConnected);
+
+        await pipeline.StopCollectingAsync();
+
+        Assert.Equal(CollectMode.Idle, pipeline.Mode);
+        Assert.Empty(pipeline.Subscribed);
+        Assert.False(pipeline.SensorsConnected);
+        var polls = sources.Values.Sum(source => source.Polls);
+        _time.Advance(TimeSpan.FromSeconds(30));
+        await Task.Delay(200);
+        Assert.Equal(polls, sources.Values.Sum(source => source.Polls));
+    }
+
+    [Fact]
+    public async Task Asking_for_the_same_mode_twice_changes_nothing()
+    {
+        await using var pipeline = NewPipeline(NewSources(withAgenda: false).Values);
+
+        pipeline.StartCollecting(CollectMode.Full);
+        pipeline.StartCollecting(CollectMode.Full);
+
+        Assert.Equal(OverlayNames.Concat(FullOnlyNames), pipeline.Subscribed);
+    }
+
+    [Fact]
+    public async Task Idle_is_reached_by_stopping_not_by_starting()
+    {
+        await using var pipeline = NewPipeline(NewSources(withAgenda: false).Values);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.StartCollecting(CollectMode.Idle));
+        Assert.False(pipeline.IsCollecting);
+    }
+
+    [Fact]
+    public async Task A_source_can_be_read_once_without_collecting()
+    {
+        // 전체 화면 HUD를 띄우기 직전에 활성 창을 한 번 읽는 데 쓴다(06 문서 3절).
+        var sources = NewSources(withAgenda: false);
+        await using var pipeline = NewPipeline(sources.Values);
+
+        var read = pipeline.PollNowAsync("activeWindow");
+
+        // 읽기가 바로 끝나는 수집기는 돌아왔을 때 이미 읽혀 있다. 창을 띄우기 전에 값이 들어가 있어야 한다.
+        Assert.True(read.IsCompletedSuccessfully);
+        Assert.Equal(1, sources["activeWindow"].Polls);
+        Assert.True(_store.TryGetLatest(new MetricKey<double>("activeWindow"), out var reading));
+        Assert.True(reading.IsOk);
+        Assert.False(pipeline.IsCollecting);
+        Assert.All(sources.Values.Where(source => source.Name != "activeWindow"), source => Assert.Equal(0, source.Polls));
+        await read;
+    }
+
+    [Fact]
+    public async Task Reading_once_a_source_that_does_not_exist_does_nothing()
+    {
+        await using var pipeline = NewPipeline(NewSources(withAgenda: false).Values);
+
+        await pipeline.PollNowAsync(Weather);
+
+        Assert.Empty(_log);
+    }
+
+    [Fact]
+    public async Task A_single_read_that_fails_is_logged_without_its_message()
+    {
+        var sources = NewSources(withAgenda: false);
+        sources["activeWindow"].Failure = _ => new InvalidOperationException("secret detail");
+        await using var pipeline = NewPipeline(sources.Values);
+
+        await pipeline.PollNowAsync("activeWindow");
+
+        Assert.Contains("source activeWindow: failed (InvalidOperationException)", _log);
+        Assert.DoesNotContain(_log, line => line.Contains("secret"));
     }
 
     [Fact]
@@ -301,9 +519,13 @@ public class HudPipelineTests
     {
         await using var pipeline = NewPipeline(NewSources(withAgenda: true).Values);
 
+        await using var located = NewPipeline(NewSources(withAgenda: true, withWeather: true).Values);
+
         Assert.Equal(WindowsNames.Length + 2, pipeline.Intervals.Count);
+        Assert.Equal(WindowsNames.Length + 3, located.Intervals.Count);
         Assert.Equal(TimeSpan.FromSeconds(1), pipeline.Intervals["cpu.total"]);
         Assert.Equal(TimeSpan.FromSeconds(1), pipeline.Intervals[Agenda]);
+        Assert.Equal(TimeSpan.FromSeconds(1), located.Intervals[Weather]);
         Assert.Equal(SensorPipe.SendInterval, pipeline.Intervals[MetricKeys.Sensors.Name]);
     }
 
