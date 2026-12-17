@@ -594,8 +594,9 @@ PC의 세션이 대상 PC(QHD, 배율 100%, 작업 영역 2560×1392)에서 11�
 | 프로젝트 | 더하는 테스트 |
 |---|---|
 | `WinHud.Core.Tests` | `SettingsEditor`: 16.2절 표의 상황마다 하나씩, 고친 자리 밖이 그대로인지(주석, 끝의 쉼표, 한글, 들여쓰기), 다른 곳의 `layout`을 건드리지 않는지, 고친 글을 `SettingsLoader`가 읽으면 그 형식이 나오고 다른 항목은 앞과 같은지 |
+| `WinHud.App.Tests` | `SettingsFile`: 임시 폴더의 파일로 본다. 파일이 없을 때 새로 쓰는지, 그 값만 바뀌는지, BOM과 인코딩(UTF-8, UTF-16)이 그대로인지, UTF-8이 아닌 파일·깨진 파일·다른 프로그램이 잡은 파일을 건드리지 않는지 |
 
-메뉴와 파일 쓰기는 단위 테스트로 보지 않는다. PC에서 사용자가 본다([06](06-fullscreen-hud.md) 10.3절의 `layoutFromTray`).
+메뉴는 단위 테스트로 보지 않는다. PC에서 사용자가 본다([06](06-fullscreen-hud.md) 10.3절의 `layoutFromTray`).
 
 ### 16.5 작업 순서
 
@@ -603,7 +604,7 @@ PC의 세션이 대상 PC(QHD, 배율 100%, 작업 영역 2560×1392)에서 11�
 |---|---|---|
 | 20 | 이 절, 7절과 14.1절, 개요의 범위, 06의 10.3절 | `docs(design): add switching the overlay layout from the tray` |
 | 21 | `SettingsEditor` | `test(core): cover the settings editor`<br/>`feat(core): set the overlay layout in the settings file` |
-| 22 | 트레이의 하위 메뉴, 파일 쓰기, 알림 | `feat(app): switch the overlay layout from the tray` |
+| 22 | 트레이의 하위 메뉴, 파일 쓰기, 알림. 파일 쓰기의 테스트는 구현 뒤에 더했다 | `feat(app): switch the overlay layout from the tray`<br/>`test(app): cover writing the settings file` |
 | 23 | PC 확인 | 계획 6의 결과 커밋에 함께 적는다 |
 
 ### 16.6 정한 것과 이유
