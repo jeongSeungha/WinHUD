@@ -17,16 +17,33 @@ internal sealed class FullscreenScene : Canvas
     private const double TitleTop = 46;
     private const double TitleWidth = 900;
 
+    // 양쪽 기둥: 화면 가장자리에서 떨어진 거리, 맨 위, 패널 사이의 간격, 맨 아래(그 아래 48은 비운다).
+    private const double ColumnMargin = 38;
+    private const double ColumnTop = 44;
+    private const double ColumnGap = 20;
+    private const double ColumnBottom = ScreenFit.ReferenceHeight - ScreenFit.BottomGap;
+
     private readonly CoreGauge _core = new();
     private readonly HudText _title = new(Theme.Mono, 34, Theme.Value, 10, outlined: true);
     private readonly HudText _subtitle = new(Theme.Mono, 15, Theme.Header, 4.5, outlined: true);
-    private readonly HudText _link = new(Theme.Mono, 15, Theme.Header, 4.5, outlined: true);
+    private readonly HudText _online = new(Theme.Mono, 15, Theme.Header, 4.5, outlined: true);
     private readonly HudText _warning = new(Theme.Korean, 16, Theme.Warn, outlined: true);
     private readonly CalloutLines _lines = new();
     private readonly CalloutText _cpu = new(Corner.TopLeft);
     private readonly CalloutText _gpu = new(Corner.TopRight);
     private readonly CalloutText _memory = new(Corner.BottomLeft);
-    private readonly CalloutText _network = new(Corner.BottomRight);
+    private readonly CalloutText _link = new(Corner.BottomRight);
+    private readonly ClockBox _clock = new();
+    private readonly DiagnosticsBox _diagnostics = new();
+    private readonly NetworkBox _network = new();
+    private readonly ThermalBox _thermal = new();
+    private readonly MediaBox _media = new();
+    private readonly ScheduleBox _schedule = new();
+    private readonly WeatherBox _weather = new();
+    private readonly WindowBox _activeWindow = new();
+    private readonly ProcessesBox _processes = new();
+    private readonly ControlsBox _controls = new();
+    private readonly List<HudPanel> _panels = new();
     private FullscreenView? _shown;
 
     public FullscreenScene()
@@ -51,7 +68,7 @@ internal sealed class FullscreenScene : Canvas
         _warning.Visibility = Visibility.Collapsed;
         status.Children.Add(_subtitle);
         status.Children.Add(dot);
-        status.Children.Add(_link);
+        status.Children.Add(_online);
         title.Children.Add(_title);
         title.Children.Add(status);
         title.Children.Add(_warning);
@@ -61,10 +78,21 @@ internal sealed class FullscreenScene : Canvas
         _lines.Height = Height;
         Children.Add(_lines);
         Place(_core, Core.X - CoreGauge.Extent, Core.Y - CoreGauge.Extent);
-        foreach (var callout in new[] { _cpu, _gpu, _memory, _network })
+        foreach (var callout in new[] { _cpu, _gpu, _memory, _link })
         {
             Place(callout, callout.Left, callout.Top);
         }
+
+        // 왼쪽 기둥은 시계와 시스템 진단, 오른쪽 기둥은 지금의 상태다. 마지막 패널이 남은 높이를 쓴다.
+        Stack(ColumnMargin, (_clock, 212), (_diagnostics, 546), (_network, 252), (_thermal, 0));
+        Stack(
+            ScreenFit.ReferenceWidth - ColumnMargin - ScreenFit.ColumnWidth,
+            (_media, 220),
+            (_schedule, 244),
+            (_weather, 210),
+            (_activeWindow, 128),
+            (_processes, 290),
+            (_controls, 0));
     }
 
     /// <summary>view를 그린다. at을 주면 링이 그 시각부터 새 값으로 움직이고, 안 주면 바로 바뀐다.</summary>
@@ -77,8 +105,8 @@ internal sealed class FullscreenScene : Canvas
         {
             _title.Text = view.Title.Title;
             _subtitle.Text = view.Title.Subtitle;
-            _link.Text = view.Title.Link;
-            _link.Opacity = OverlayPanel.Dim(view.Title.LinkIsStale);
+            _online.Text = view.Title.Link;
+            _online.Opacity = OverlayPanel.Dim(view.Title.LinkIsStale);
             _warning.Text = view.Title.Warning ?? "";
             _warning.Visibility = view.Title.Warning is null ? Visibility.Collapsed : Visibility.Visible;
         }
@@ -89,7 +117,73 @@ internal sealed class FullscreenScene : Canvas
             _cpu.Draw(view.Core.CpuCallout);
             _gpu.Draw(view.Core.GpuCallout);
             _memory.Draw(view.Core.MemoryCallout);
-            _network.Draw(view.Core.LinkCallout);
+            _link.Draw(view.Core.LinkCallout);
+        }
+
+        if (view.Clock != shown?.Clock)
+        {
+            _clock.Draw(view.Clock, at);
+        }
+
+        if (view.Diagnostics != shown?.Diagnostics)
+        {
+            _diagnostics.Draw(view.Diagnostics, at);
+        }
+
+        if (view.Network != shown?.Network)
+        {
+            _network.Draw(view.Network);
+        }
+
+        if (view.Thermal != shown?.Thermal)
+        {
+            _thermal.Draw(view.Thermal);
+        }
+
+        if (view.Media != shown?.Media)
+        {
+            _media.Draw(view.Media, at);
+        }
+
+        if (view.Schedule != shown?.Schedule)
+        {
+            _schedule.Draw(view.Schedule);
+        }
+
+        if (view.Weather != shown?.Weather)
+        {
+            _weather.Draw(view.Weather);
+        }
+
+        if (view.ActiveWindow != shown?.ActiveWindow)
+        {
+            _activeWindow.Draw(view.ActiveWindow);
+        }
+
+        if (view.Processes != shown?.Processes)
+        {
+            _processes.Draw(view.Processes, at);
+        }
+
+        if (view.Controls != shown?.Controls)
+        {
+            _controls.Draw(view.Controls);
+        }
+    }
+
+    // 패널을 left에서 위에서 아래로 쌓는다. 마지막 패널은 아래 한계까지 남은 높이를 쓴다.
+    private void Stack(double left, params (HudPanel Panel, double Height)[] panels)
+    {
+        var top = ColumnTop;
+        for (var index = 0; index < panels.Length; index++)
+        {
+            var (panel, height) = panels[index];
+            var tall = index == panels.Length - 1 ? ColumnBottom - top : height;
+            panel.Width = ScreenFit.ColumnWidth;
+            panel.Height = tall;
+            Place(panel, left, top);
+            _panels.Add(panel);
+            top += tall + ColumnGap;
         }
     }
 
