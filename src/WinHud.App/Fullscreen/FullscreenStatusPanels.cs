@@ -24,7 +24,8 @@ internal sealed class MediaBox : HudPanel
     // 화면이 150%로 늘어나도 흐리지 않을 만큼만 푼다.
     private const int ArtPixels = 240;
 
-    private readonly Image _art = new() { Stretch = Stretch.UniformToFill };
+    // 그림 전체를 칸 안에 맞춘다. 브라우저는 가로로 긴 동영상 썸네일을 주기도 해서, 칸을 채우면 양옆이 잘린다(06 문서 13.4절).
+    private readonly Image _art = new() { Stretch = Stretch.Uniform };
     private readonly TextBlock _note = OverlayPanel.Text(new FontFamily("Segoe UI Symbol"), 44, Theme.Label);
     private readonly TextBlock _title = Line(Theme.Korean, 20, Theme.Value);
     private readonly TextBlock _artist = Line(Theme.Korean, 16, Theme.Label);
@@ -88,6 +89,9 @@ internal sealed class MediaBox : HudPanel
         {
             _artBytes = view.Artwork;
             _art.Source = Decode(view.Artwork);
+
+            // 그림이 칸보다 납작하면 위아래가 빈다. 그 자리로 뒤의 음표가 비치지 않게 그림이 있으면 음표를 감춘다.
+            _note.Visibility = _art.Source is null ? Visibility.Visible : Visibility.Hidden;
         }
 
         _timeline.Visibility = view.HasProgress ? Visibility.Visible : Visibility.Hidden;
