@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/experiments/">
+    <Project Path="experiments/WinHud.Experiments/WinHud.Experiments.csproj" />
+    <Project Path="experiments/WinHud.Experiments.Tests/WinHud.Experiments.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/WinHud.App/WinHud.App.csproj" />
+    <Project Path="src/WinHud.Core/WinHud.Core.csproj" />
+    <Project Path="src/WinHud.SensorHost/WinHud.SensorHost.csproj" />
+    <Project Path="src/WinHud.Sources.Windows/WinHud.Sources.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WinHud.App.Tests/WinHud.App.Tests.csproj" />
+    <Project Path="tests/WinHud.Core.Tests/WinHud.Core.Tests.csproj" />
+    <Project Path="tests/WinHud.SensorHost.Tests/WinHud.SensorHost.Tests.csproj" />
+    <Project Path="tests/WinHud.Sources.Windows.Tests/WinHud.Sources.Windows.Tests.csproj" />
+  </Folder>
+</Solution>

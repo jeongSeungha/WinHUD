@@ -1,0 +1,43 @@
+experiment: feed
+time: 2026-12-16T15:18:27+09:00
+seconds: 20
+server: installed helper
+pipeOnly: no
+connects: 1
+firstError: none
+messages: 10
+invalidLines: 0
+intervalAverageSeconds: 2.11
+intervalMaxSeconds: 2.19
+sensors: 21
+sensor: /lpc/nct6799d/0/temperature/1 | board | Nuvoton NCT6799D | Temperature #1 | temperature | 36.0
+sensor: /lpc/nct6799d/0/temperature/2 | board | Nuvoton NCT6799D | Temperature #2 | temperature | 35.5
+sensor: /lpc/nct6799d/0/temperature/3 | board | Nuvoton NCT6799D | Temperature #3 | temperature | 15.5
+sensor: /lpc/nct6799d/0/temperature/4 | board | Nuvoton NCT6799D | Temperature #4 | temperature | 15.0
+sensor: /lpc/nct6799d/0/temperature/5 | board | Nuvoton NCT6799D | Temperature #5 | temperature | 20.0
+sensor: /lpc/nct6799d/0/temperature/6 | board | Nuvoton NCT6799D | Temperature #6 | temperature | 20.0
+sensor: /lpc/nct6799d/0/fan/0 | board | Nuvoton NCT6799D | Fan #1 | fan | 0.0
+sensor: /lpc/nct6799d/0/fan/1 | board | Nuvoton NCT6799D | Fan #2 | fan | 1101.1
+sensor: /lpc/nct6799d/0/fan/2 | board | Nuvoton NCT6799D | Fan #3 | fan | 0.0
+sensor: /lpc/nct6799d/0/fan/3 | board | Nuvoton NCT6799D | Fan #4 | fan | 0.0
+sensor: /lpc/nct6799d/0/fan/4 | board | Nuvoton NCT6799D | Fan #5 | fan | 0.0
+sensor: /lpc/nct6799d/0/fan/5 | board | Nuvoton NCT6799D | Fan #6 | fan | 0.0
+sensor: /lpc/nct6799d/0/fan/6 | board | Nuvoton NCT6799D | Fan #7 | fan | 729.7
+sensor: /amdcpu/0/temperature/2 | cpu | AMD Ryzen 7 7800X3D | Core (Tctl/Tdie) | temperature | 61.5
+sensor: /amdcpu/0/temperature/3 | cpu | AMD Ryzen 7 7800X3D | CCD1 (Tdie) | temperature | 43.8
+sensor: /gpu-amd/0/temperature/4 | gpu | AMD Radeon(TM) Graphics | GPU VR SoC | temperature | 44.0
+sensor: /gpu-nvidia/0/temperature/0 | gpu | NVIDIA GeForce RTX 4070 Ti | GPU Core | temperature | 39.0
+sensor: /gpu-nvidia/0/fan/1 | gpu | NVIDIA GeForce RTX 4070 Ti | GPU Fan 1 | fan | 0.0
+sensor: /gpu-nvidia/0/fan/2 | gpu | NVIDIA GeForce RTX 4070 Ti | GPU Fan 2 | fan | 0.0
+sensor: /gpu-nvidia/0/temperature/2 | gpu | NVIDIA GeForce RTX 4070 Ti | GPU Hot Spot | temperature | 49.1
+sensor: /gpu-nvidia/0/temperature/3 | gpu | NVIDIA GeForce RTX 4070 Ti | GPU Memory Junction | temperature | 44.0
+panel.cpuTemperature: 61.5
+panel.gpuTemperature: 39.0
+panel.temperature: CPU | /amdcpu/0/temperature/2 | 61.5
+panel.temperature: GPU | /gpu-nvidia/0/temperature/0 | 39.0
+panel.fan: Fan #2 | /lpc/nct6799d/0/fan/1 | 1101.1
+panel.fan: Fan #7 | /lpc/nct6799d/0/fan/6 | 729.7
+helperCpuPercent: 0.16
+selfCpuPercent: 0.04
+verdict: PASS
+check.noPromptAtLogon: ok

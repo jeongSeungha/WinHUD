@@ -1,0 +1,42 @@
+experiment: overlay
+time: 2026-12-16T19:35:33+09:00
+seconds: 60
+smoke: no
+remoteSession: no
+os: Microsoft Windows NT 10.0.26300.0
+looks: 61
+window.visibleLooks: 61
+window.click-through: yes
+window.no-activate: yes
+window.tool-window: yes
+window.topmost: yes
+window.scale: 1.00
+window.rect: 2360,120,2560,321
+window.target: 2360,120
+window.workArea: 0,0,2560,1392
+window.misplacedLooks: 0
+window.outsideLooks: 0
+subscribed: cpu.total, memory, gpu, network, agenda
+expected: cpu.total, memory, gpu, network, agenda
+unexpectedReadings: none
+missingValues: none
+sensors.connected: yes
+agenda.configured: yes
+agenda.items: 0
+cpu.measuredSeconds: 55.0
+cpu.appPercent: 0.21
+cpu.helperPercent: 0.11
+cpu.totalPercent: 0.32
+verdict: PASS
+manual.clickThrough: ok
+manual.staysOnTop: ok
+manual.notInAltTab: ok
+manual.hidesOnFullscreenApp: ok
+manual.sensorsDash: ok
+manual.settingsReload: ok
+manual.settingsBroken: ok
+manual.trayMenu: ok
+manual.agendaShown: ok
+manual.scaleChange: ok
+manual.resume: ok
+manual.startsAtLogon: ok
