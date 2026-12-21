@@ -2,7 +2,7 @@
 
 > 2단계의 본 구현 전에 설계([07](07-assistant.md))가 맞는지 확인하는 실험이다. 내장 로컬 모델이 대상 PC에서 도구 호출을 제대로 하는지, 네 모델이 대화 순서 하나에 붙는지를 본다. 코드는 싣지 않는다. 코드는 `experiments/`에 둔다.
 >
-> 상태: 계획 (2026-12-18). 아직 돌리지 않았다.
+> 상태: 실험 코드 씀 (2026-12-21). PC에서 아직 돌리지 않았다.
 
 ## 1. 목표
 
@@ -64,8 +64,10 @@
 | `loop` | 가짜 모델로 대화 순서를 한 번 돌린다 | 자동 빌드 |
 | `key-set`, `key-clear` | 클라우드 키를 저장하고 지운다. 사용자가 자기 터미널에서 돌린다 | PC (8절) |
 | `cloud` | 고른 클라우드 모델에 실험 2와 같은 상황을 돌린다. 키가 없으면 종료 코드 2로 끝난다 | PC (8절) |
+| `note` | 사람이 본 것(게임이 끊겼는지, 원격으로 돌렸는지)을 결과 파일의 판정 줄 앞에 한 줄 더한다. 정해 둔 키와 yes/no만 받는다 | PC |
+| `badfile-child` | `badfile`이 따로 띄우는 프로세스. 사람이 직접 부르지 않는다 | PC |
 
-종료 코드와 결과 파일의 형식은 02의 2절과 같다. 결과는 `experiments/results/`에 `assistant-`로 시작하는 이름으로 남긴다.
+종료 코드와 결과 파일의 형식은 02의 2절과 같다. 결과는 `experiments/results/`에 `assistant-`로 시작하는 이름으로 남긴다. 판정이 없는 명령(`hold`, `badfile`)은 마지막 줄에 `verdict: RECORDED`를 쓴다.
 
 실험 프로그램 안의 대화 순서와 로컬 모델 연결은 측정을 위한 흉내다. 본 구현의 것은 계획 9와 10에서 따로 만든다. 이 실험이 정해 주는 것은 방식이다: 도구 호출을 어느 방식으로 할지, 생각 기능을 켤지, CUDA 실행 파일을 어디에 둘지.
 
@@ -178,10 +180,12 @@
 |---|---|---|---|
 | 1 | 4절의 준비 | 사용자 | |
 | 2 | `preflight --out experiments/results/assistant-preflight.txt` | PC 세션 | 통과하지 않으면 여기서 멈추고 무엇이 없는지 사용자에게 알린다 |
-| 3 | `local --out experiments/results/assistant-local.txt` | PC 세션 | 약 30분. 그래픽카드를 쓰는 다른 프로그램은 끄고 돌린다 |
+| 3 | `local --out experiments/results/assistant-local.txt` | PC 세션 | 30분~1시간. 그래픽카드를 쓰는 다른 프로그램은 끄고 돌린다 |
 | 4 | `badfile --out experiments/results/assistant-badfile.txt` | PC 세션 | |
 | 5 | `korean`, 답을 읽은 뒤 `korean --passed 개수 --out experiments/results/assistant-korean.txt` | 사용자가 읽고, PC 세션이 개수를 넣는다 | |
 | 6 | `hold --minutes 10 --out experiments/results/assistant-hold.txt` | 사용자가 게임을 켠다 | 하지 않아도 된다. 하지 않으면 "확인 안 함"으로 남긴다 |
+
+원격 접속 여부와 게임 끊김은 사용자에게 물어 `note`로 적는다(예: `note --key remote --value no --out experiments/results/assistant-local.txt`).
 
 지킬 것:
 
