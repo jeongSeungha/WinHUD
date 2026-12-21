@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/experiments/">
     <Project Path="experiments/WinHud.Experiments/WinHud.Experiments.csproj" />
+    <Project Path="experiments/WinHud.Experiments.Assistant/WinHud.Experiments.Assistant.csproj" />
+    <Project Path="experiments/WinHud.Experiments.Assistant.Tests/WinHud.Experiments.Assistant.Tests.csproj" />
     <Project Path="experiments/WinHud.Experiments.Tests/WinHud.Experiments.Tests.csproj" />
   </Folder>
   <Folder Name="/src/">

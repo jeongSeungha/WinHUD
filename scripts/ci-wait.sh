@@ -17,7 +17,7 @@ if [ -z "$id" ]; then
 fi
 
 if gh run watch "$id" --exit-status --interval 10 >/dev/null; then
-  gh run view "$id" --log | grep -E 'Passed!|Failed!|Test summary:' | tail -n 5 || true
+  gh run view "$id" --log | grep -E 'Passed!|Failed!|Test summary:' | tail -n 6 || true
   echo "run $id passed"
 else
   gh run view "$id" --log-failed | tail -n 100
