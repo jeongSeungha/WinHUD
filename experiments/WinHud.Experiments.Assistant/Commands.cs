@@ -28,6 +28,9 @@ public static class Commands
         ["hold"] = HoldCommand.Run,
         ["badfile"] = BadFileCommand.Run,
         ["badfile-child"] = BadFileCommand.RunChild,
+        ["key-set"] = KeyCommand.Set,
+        ["key-clear"] = KeyCommand.Clear,
+        ["cloud"] = CloudCommand.Run,
     };
 
     public static IReadOnlyCollection<string> Names => Table.Keys;
