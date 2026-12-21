@@ -21,6 +21,9 @@ public static class Commands
     private static readonly Dictionary<string, Func<string[], int>> Table = new(StringComparer.OrdinalIgnoreCase)
     {
         ["loop"] = LoopCommand.Run,
+        ["local"] = LocalCommand.Run,
+        ["korean"] = KoreanCommand.Run,
+        ["note"] = NoteCommand.Run,
     };
 
     public static IReadOnlyCollection<string> Names => Table.Keys;
