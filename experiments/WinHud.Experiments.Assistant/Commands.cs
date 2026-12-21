@@ -24,6 +24,10 @@ public static class Commands
         ["local"] = LocalCommand.Run,
         ["korean"] = KoreanCommand.Run,
         ["note"] = NoteCommand.Run,
+        ["preflight"] = PreflightCommand.Run,
+        ["hold"] = HoldCommand.Run,
+        ["badfile"] = BadFileCommand.Run,
+        ["badfile-child"] = BadFileCommand.RunChild,
     };
 
     public static IReadOnlyCollection<string> Names => Table.Keys;
