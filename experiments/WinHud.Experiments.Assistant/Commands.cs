@@ -1,4 +1,5 @@
 using System.IO;
+using WinHud.Experiments.Assistant.Probes;
 
 namespace WinHud.Experiments.Assistant;
 
@@ -19,6 +20,7 @@ public static class Commands
 
     private static readonly Dictionary<string, Func<string[], int>> Table = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["loop"] = LoopCommand.Run,
     };
 
     public static IReadOnlyCollection<string> Names => Table.Keys;
