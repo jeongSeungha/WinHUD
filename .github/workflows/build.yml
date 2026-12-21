@@ -123,3 +123,18 @@ jobs:
           $removedOk = $uninstall.ExitCode -eq 0 -and -not $left -and -not $stillRegistered
           if (-not ($installedOk -and $ranOk -and $removedOk)) { exit 1 }
           exit 0
+      - name: Smoke-run the assistant experiments
+        timeout-minutes: 5
+        run: |
+          $project = 'experiments/WinHud.Experiments.Assistant'
+          dotnet run --project $project --configuration Release --no-build -- loop --out artifacts/smoke-assistant-loop.txt
+          $loop = $LASTEXITCODE
+          Get-Content artifacts/smoke-assistant-loop.txt -ErrorAction SilentlyContinue
+          dotnet run --project $project --configuration Release --no-build -- local --out artifacts/smoke-assistant-local.txt
+          $local = $LASTEXITCODE
+          dotnet run --project $project --configuration Release --no-build -- cloud --provider claude --out artifacts/smoke-assistant-cloud.txt
+          $cloud = $LASTEXITCODE
+          $left = Test-Path (Join-Path $env:LOCALAPPDATA 'WinHUD')
+          Write-Host "loop: $loop, local without a model: $local, cloud without a key: $cloud, data folder created: $left"
+          if ($loop -ne 0 -or $local -ne 2 -or $cloud -ne 2 -or $left) { exit 1 }
+          exit 0
