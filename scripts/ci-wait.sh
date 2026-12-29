@@ -6,7 +6,7 @@ set -euo pipefail
 sha="$(git rev-parse HEAD)"
 id=""
 for _ in $(seq 1 30); do
-  id="$(gh run list --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+  id="$(gh run list --commit "$sha" --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
   [ -n "$id" ] && break
   sleep 2
 done
