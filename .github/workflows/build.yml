@@ -2,12 +2,15 @@ name: build
 
 on:
   push:
+  pull_request:
 
 permissions:
   contents: read
 
 jobs:
   build-test:
+    # 이 레포의 브랜치는 push에서 이미 돈다. pull_request에서는 포크에서 온 PR만 돌린다.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
